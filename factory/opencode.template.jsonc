@@ -1,0 +1,53 @@
+{
+  // OpenCode provider template for Dark Factory seats.
+  // Schema follows https://opencode.ai/docs/providers/ and /docs/models.md.
+  // Credentials are referenced by environment variable name only — never commit literal keys.
+  "$schema": "https://opencode.ai/config.json",
+  "model": "openweight/primary",
+  "providers": {
+    "openweight": {
+      "name": "Open-weight API (OpenAI-compatible)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "{env:OPENWEIGHT_BASE_URL}",
+        "apiKey": "{env:OPENWEIGHT_API_KEY}"
+      },
+      "models": {
+        "primary": {
+          "modelID": "{env:OPENWEIGHT_MODEL_ID}",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 16384
+          }
+        }
+      }
+    },
+    "local": {
+      "name": "Local llama-server fallback",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "apiKey": "{env:LOCAL_LLM_API_KEY}"
+      },
+      "models": {
+        "fallback": {
+          "modelID": "{env:LOCAL_LLM_MODEL_ID}",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# Secrets & local env
+.env
+.env.*
+*.token
+*.key
+*.pem
+opencode.json
+opencode.jsonc
+!factory/opencode.template.jsonc
+
+# Local worktrees & runtime state
+wt-*/
+.worktrees/
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
