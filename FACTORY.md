@@ -86,10 +86,10 @@ All room coordination uses the typed templates in [factory/handoff-templates.md]
 
 ## 6. Models & Configuration
 
-- **Primary**: Open-weight model(s) accessed via an OpenAI-compatible API endpoint.
+- **Primary**: `bedrock/qwen-coder-next` (`qwen.qwen3-coder-next` on Amazon Bedrock `us-east-1` via `@opencode/ai/providers/amazon-bedrock`, using ambient AWS CLI / IAM credentials).
 - **Fallback**: Local `llama-server` (`127.0.0.1:8080/v1`) for offline resilience.
-- **Template**: [factory/opencode.template.jsonc](factory/opencode.template.jsonc) defines both providers using environment variable references only (`OPENWEIGHT_BASE_URL`, `OPENWEIGHT_API_KEY`, `OPENWEIGHT_MODEL_ID`, `LOCAL_LLM_API_KEY`, `LOCAL_LLM_MODEL_ID`). No credentials are stored in the repository.
-- Exact model IDs used for a run are recorded in the Run Ledger at kickoff (`<filled at kickoff>`).
+- **Template**: [factory/opencode.template.jsonc](factory/opencode.template.jsonc) defines `bedrock` (AWS CLI / IAM credentials) and `local` (`LOCAL_LLM_API_KEY`, `LOCAL_LLM_MODEL_ID` environment variable references). No credentials are stored in the repository.
+- Exact model IDs used for a run (`bedrock/qwen-coder-next` / `qwen.qwen3-coder-next`) are recorded in the Run Ledger at kickoff.
 
 ---
 

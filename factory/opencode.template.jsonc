@@ -1,27 +1,27 @@
 {
   // OpenCode provider template for Dark Factory seats.
-  // Schema follows https://opencode.ai/docs/providers/ and /docs/models.md.
-  // Credentials are referenced by environment variable name only — never commit literal keys.
+  // Primary: native Amazon Bedrock (us-east-1, AWS CLI / IAM credentials).
+  // Fallback: local llama-server (127.0.0.1:8080/v1).
+  // No credentials are stored in this file.
   "$schema": "https://opencode.ai/config.json",
-  "model": "openweight/primary",
+  "model": "bedrock/qwen-coder-next",
   "providers": {
-    "openweight": {
-      "name": "Open-weight API (OpenAI-compatible)",
-      "package": "@opencode/ai/providers/openai-compatible",
+    "bedrock": {
+      "name": "Amazon Bedrock",
+      "package": "@opencode/ai/providers/amazon-bedrock",
       "settings": {
-        "baseURL": "{env:OPENWEIGHT_BASE_URL}",
-        "apiKey": "{env:OPENWEIGHT_API_KEY}"
+        "region": "us-east-1"
       },
       "models": {
-        "primary": {
-          "modelID": "{env:OPENWEIGHT_MODEL_ID}",
+        "qwen-coder-next": {
+          "modelID": "qwen.qwen3-coder-next",
           "capabilities": {
             "tools": true,
             "input": ["text"],
             "output": ["text"]
           },
           "limit": {
-            "context": 65536,
+            "context": 131072,
             "output": 16384
           }
         }
