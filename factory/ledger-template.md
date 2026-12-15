@@ -9,7 +9,7 @@
 - **Integration branch**: `dev` (publish branch: `main`)
 - **Base commit**: `<sha>`
 - **Seats**: `@lead` (OpenCode), `@builder` (OpenCode), `@verify` (OpenCode)
-- **Model configuration**: `<provider/model-id>` (fallback: `<local/model-id>`)
+- **Model configuration**: `bedrock/qwen-coder-next` (`qwen.qwen3-coder-next`) (fallback: `local/fallback`)
 - **Started (UTC)**: `<YYYY-MM-DDTHH:MM:SSZ>`
 - **Status**: `INIT | IN_PROGRESS | BLOCKED | RELEASE_PASSED | DONE`
 
