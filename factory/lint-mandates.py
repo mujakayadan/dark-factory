@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+REQUIRED_FIELDS = ("Harness", "Model")
+
 REQUIRED_HEADINGS = [
     "## Owns",
     "## Picks up work",
@@ -46,6 +48,10 @@ def check_mandate(path: Path) -> list[str]:
         return [f"Missing mandate file: {path}"]
 
     text = path.read_text(encoding="utf-8")
+    for field in REQUIRED_FIELDS:
+        if not re.search(rf"(?im)^[-*_ \t]*{field}[*_ \t]*:[*_ \t]*[^*_\s]", text):
+            errors.append(f"{path}: missing required `{field}:` line")
+
     headings = [line.strip() for line in text.splitlines() if line.startswith("## ")]
 
     if headings != REQUIRED_HEADINGS:
