@@ -4,7 +4,15 @@ An autonomous, three-seat software factory built on **BAND Desktop** and **OpenC
 
 ## Task
 
-`<filled at kickoff>`
+Build the **Exposure** track from the Starfield Buildathon 2026 challenge (`https://github.com/band-ai/starfield-buildathon-2026`) autonomously across four sequential stages:
+
+- **Stages (`stage-1/`..`stage-4/`)**:
+  - **Stage 1**: Core exposure tracking service (`plain` versions/ranges, releases, advisories, exploited flags, scans, exposures, remediation plans, summary, `Idempotency-Key`, `stale_time`, and restart persistence).
+  - **Stage 2**: Multi-ecosystem support (`plain`, `wren`, `heron`, `crane`), yanks, freezes, shared-slot planning, and self-hosted `GET /dashboard`.
+  - **Stage 3**: Package dependencies (`requires` & `via` chains) and historical state queries (`as_of`).
+  - **Stage 4**: Advisory amendments and withdrawals, late exploit reporting (`since`), late scans (up to 14 days), `known` timeline queries, and accepted risk (`POST /acceptances`).
+- **Layout & Container Contract**: Each of `stage-1/`..`stage-4/` is a complete, standalone buildable folder (no nested `.git`) containing its source code, `Dockerfile`, and `RUN.md`. Each container listens on `0.0.0.0:$PORT` (`PORT=8080`) and serves `GET /health` returning `200 {"status": "ok"}`.
+- **Release Gate**: Each stage is verified via the challenge harness, with final acceptance in `--mode isolated` (no-network container gate, 2 vCPU, 3 GiB RAM).
 
 ---
 
