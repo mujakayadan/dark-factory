@@ -11,13 +11,13 @@
 - **Seats**: `@lead` (OpenCode), `@builder` (OpenCode), `@verify` (OpenCode)
 - **Model configuration**: `bedrock/qwen-coder-next` (`qwen.qwen3-coder-next`) (fallback: `local/fallback`)
 - **Started (UTC)**: 2026-12-18T00:00:00Z
-- **Status**: `IN_PROGRESS`
+- **Status**: `IN_PROGRESS` (S1 open for implementation)
 
 ## Stages
 
 | Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `S1` | Core exposure tracking: deployments, releases, advisories, scans, exposures, plans, summary, idempotency, persistence | `challenges/exposure/test/test_sample.py` | `PENDING` | `-` | `-` | `-` | `-` | Waiting to open |
+| `S1` | Core exposure tracking: deployments, releases, advisories, scans, exposures, plans, summary, idempotency, persistence | `challenges/exposure/test/test_sample.py` | `OPEN` | `feat/S1` | `-` | `-` | `-` | Implementation in progress |
 | `S2` | Multi-ecosystem support, yanks, freezes, shared-slot planning, dashboard | `challenges/exposure/test/test_sample.py` + ecosystem tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S1 to complete |
 | `S3` | Package dependencies, top-level tracking, historical queries (`as_of`) | `challenges/exposure/test/test_sample.py` + dependency tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S2 to complete |
 | `S4` | Advisory amendments/withdrawals, late exploit reporting, late scans, `known` queries, accepted risk, failures | `challenges/exposure/test/test_sample.py` + revision tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S3 to complete |
@@ -26,7 +26,8 @@
 
 | Timestamp (UTC) | Stage | From | To | Type | Commit SHA | Evidence Path / Summary |
 |---|---|---|---|---|---|---|
-| `-` | `-` | `-` | `-` | `-` | `-` | `-` |
+| 2026-12-18T00:01:00Z | S1 | @lead | @verify | STAGE-OPEN | 35c9512 | Ledger updated, verify can prepare checks |
+| 2026-12-18T00:01:00Z | S1 | @lead | @builder | TASK | 35c9512 | Waiting for implementation |
 
 ## Decisions and Assumptions
 
