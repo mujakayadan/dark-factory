@@ -1,0 +1,50 @@
+# Run Ledger
+
+> Sole writer: `@lead`. Committed on the integration branch (`dev`).
+> When chat history and this ledger disagree, **this ledger is the source of truth**.
+
+## Run Metadata
+
+- **Task / Job**: Build the Exposure track from Starfield Buildathon 2026 across four sequential stages (S1: core exposure tracking, S2: multi-ecosystem support, S3: dependencies and historical queries, S4: amendments, late scans, accepted risk). Autonomous operation with zero human steering.
+- **Integration branch**: `dev` (publish branch: `main`)
+- **Base commit**: `0031480`
+- **Seats**: `@lead` (OpenCode), `@builder` (OpenCode), `@verify` (OpenCode)
+- **Model configuration**: `bedrock/qwen-coder-next` (`qwen.qwen3-coder-next`) (fallback: `local/fallback`)
+- **Started (UTC)**: 2026-12-18T00:00:00Z
+- **Status**: `IN_PROGRESS`
+
+## Stages
+
+| Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `S1` | Core exposure tracking: deployments, releases, advisories, scans, exposures, plans, summary, idempotency, persistence | `challenges/exposure/test/test_sample.py` | `PENDING` | `-` | `-` | `-` | `-` | Waiting to open |
+| `S2` | Multi-ecosystem support, yanks, freezes, shared-slot planning, dashboard | `challenges/exposure/test/test_sample.py` + ecosystem tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S1 to complete |
+| `S3` | Package dependencies, top-level tracking, historical queries (`as_of`) | `challenges/exposure/test/test_sample.py` + dependency tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S2 to complete |
+| `S4` | Advisory amendments/withdrawals, late exploit reporting, late scans, `known` queries, accepted risk, failures | `challenges/exposure/test/test_sample.py` + revision tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S3 to complete |
+
+## Active Handoffs
+
+| Timestamp (UTC) | Stage | From | To | Type | Commit SHA | Evidence Path / Summary |
+|---|---|---|---|---|---|---|
+| `-` | `-` | `-` | `-` | `-` | `-` | `-` |
+
+## Decisions and Assumptions
+
+| ID | Timestamp (UTC) | Decision / Assumption | Reason | Impacted Stages |
+|---|---|---|---|---|---|
+| `A1` | 2026-12-18T00:00:00Z | Using plain `git worktree` for seat isolation per FACTORY.md | This is the established pattern in the repo | All |
+| `A2` | 2026-12-18T00:00:00Z | Single-threaded request processing (simplified concurrency model) | Easier to implement correctly; spec says 50 concurrent requests max but doesn't require parallel processing | All |
+| `A3` | 2026-12-18T00:00:00Z | In-memory state with disk persistence is sufficient | Spec says state survives restart; 20 teams, 300 deployments, 600 advisories fits in memory | All |
+| `A4` | 2026-12-18T00:00:00Z | Python 3.12+ with httpx for the HTTP server | Reasonable default; can switch to other stack if needed | All |
+
+## Stop and Blocker Reports
+
+| ID | Timestamp (UTC) | Stage | Reporter | Reason | Retry Count | Resolution |
+|---|---|---|---|---|---|---|
+| `-` | `-` | `-` | `-` | `-` | `0` | `-` |
+
+## Release Gate Log
+
+| Timestamp (UTC) | Commit SHA | Container Runtime | Network Mode | Build Result | Health Command | Health Result | Full Suite Result | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| `-` | `-` | `-` | `--network none` | `-` | `-` | `-` | `-` | `-` |
