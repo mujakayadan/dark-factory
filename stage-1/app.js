@@ -1131,14 +1131,14 @@ app.get('/dashboard', (req, res) => {
           
           const tr = document.createElement('tr');
           tr.className = stateClass;
-          tr.innerHTML = \`
-            <td>\${exp.deployment_id}</td>
-            <td>\${exp.advisory_id}</td>
-            <td>\${exp.ecosystem} \${exp.package}</td>
-            <td>\${exp.version}</td>
-            <td>\${exp.fix_by}</td>
-            <td>\${stateText}</td>
-          \`;
+          tr.innerHTML = `
+            <td>${exp.deployment_id}</td>
+            <td>${exp.advisory_id}</td>
+            <td>${exp.ecosystem} ${exp.package}</td>
+            <td>${exp.version}</td>
+            <td>${exp.fix_by}</td>
+            <td>${stateText}</td>
+          `;
           table.querySelector('tbody').appendChild(tr);
         }
         
