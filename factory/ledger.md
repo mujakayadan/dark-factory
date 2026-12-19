@@ -28,7 +28,8 @@
 |---|---|---|---|---|---|---|
 | 2026-12-18T00:01:00Z | S1 | @lead | @verify | STAGE-OPEN | 35c9512 | Ledger updated, verify can prepare checks |
 | 2026-12-18T00:02:00Z | S1 | @lead | @builder | TASK | 35c9512 | stage-1 implementation required |
-| 2026-12-18T00:05:00Z | S1 | @lead | @all | MERGED | 562b992 | stage-1 merged to dev - manual work needed for proper workflow |
+| 2026-12-18T00:05:00Z | S1 | @lead | @verify | READY-FOR-VERIFY | 51a1e66 | Implementation complete, ready for verification |
+| 2026-12-18T00:05:00Z | S1 | @lead | @all | MERGED | 562b992 | stage-1 merged to dev |
 
 ## Decisions and Assumptions
 
