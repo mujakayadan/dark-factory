@@ -11,7 +11,7 @@
 - **Seats**: `@lead` (OpenCode), `@builder` (OpenCode), `@verify` (OpenCode)
 - **Model configuration**: `bedrock/qwen-coder-next` (`qwen.qwen3-coder-next`) (fallback: `local/fallback`)
 - **Started (UTC)**: 2026-12-18T00:00:00Z
-- **Status**: `IN_PROGRESS` (S1 ready for verify)
+- **Status**: `IN_PROGRESS` (S1 ready for verification)
 
 ## Stages
 
