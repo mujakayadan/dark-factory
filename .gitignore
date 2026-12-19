@@ -16,3 +16,11 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# Node
+node_modules/
+*.lock
+
+# State
+state/
+*.json

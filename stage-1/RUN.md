@@ -1,47 +1,29 @@
-# Exposure Service - Stage 1
+# Exposure Service
 
-A lightweight HTTP service for tracking software exposures to security advisories.
-
-## Build
+Build and run:
 
 ```bash
-docker build -t exposure:stage-1 .
-```
-
-## Run
-
-```bash
-docker run -e PORT=8080 -p 8080:8080 --network none exposure:stage-1
-```
-
-## Health Check
-
-```bash
+docker build -t exposure .
+docker run -e PORT=8080 -p 8080:8080 exposure
 curl http://localhost:8080/health
-# Expected: {"status": "ok"}
 ```
 
-## Endpoints
+## API Endpoints
 
 - `GET /health` - Health check
-- `POST /_test/reset` - Reset state (for testing)
-- `POST /_test/export` - Export state
-- `POST /_test/import` - Import state
-- `POST /tokens` - Token management (ops only)
+- `POST /_test/reset` - Reset state (admin)
+- `GET /_test/export` - Export state (admin)
+- `POST /_test/import` - Import state (admin)
+- `POST /tokens` - Issue tokens (ops only)
 - `POST /releases` - Publish releases (feed only)
 - `POST /advisories` - Create advisories (feed only)
-- `POST /advisories/{id}/exploited` - Flag exploited (feed only)
-- `POST /deployments/{id}/scans` - Report scans (scanner only)
-- `GET /deployments/{id}` - Get deployment (team/ops)
-- `POST /deployments/{id}/changes` - Update deployment (ops only)
-- `POST /yanks` - Yank releases (feed only)
-- `POST /freezes` - Set freezes (team/ops)
-- `POST /acceptances` - Accept risk (team/ops)
+- `POST /advisories/:advisory_id/exploited` - Flag exploited (feed only)
+- `POST /deployments/:deployment_id/scans` - Report scan (scanner only)
+- `GET /deployments/:deployment_id` - Get deployment (team/ops)
+- `POST /deployments/:deployment_id/changes` - Update deployment (ops only)
 - `GET /exposures` - List exposures (team/ops)
-- `POST /plans` - Generate plan (ops only)
+- `POST /plans` - Generate daily patch plan (ops only)
 - `GET /summary` - Fleet summary (ops only)
-- `GET /dashboard` - Web dashboard (no auth)
-
-## API Documentation
-
-See `challenges/exposure/spec/stage-1.md` for full API specification.
+- `POST /yanks` - Yank releases (feed only)
+- `POST /freezes` - Freeze deployments (team/ops)
+- `POST /acceptances` - Accept exposures (team/ops)

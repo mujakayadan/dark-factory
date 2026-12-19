@@ -5,12 +5,20 @@
 
 const express = require('express');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 
 const PORT = process.env.PORT || 8080;
-const STATE_FILE = process.env.STATE_FILE || '/app/state.json';
+const STATE_DIR = path.join(__dirname, 'state');
+const STATE_FILE = path.join(STATE_DIR, 'state.json');
+
+// Ensure state directory exists
+if (!fs.existsSync(STATE_DIR)) {
+    fs.mkdirSync(STATE_DIR, { recursive: true });
+}
 
 // In-memory state
 let state = {
@@ -35,7 +43,7 @@ const idempotencyStore = new Map();
 // Token to role mapping
 const tokenToRole = new Map();
 
-// Version comparison (plain format)
+// Version comparison
 function compareVersions(v1, v2) {
   const p1 = v1.split('.').map(Number);
   const p2 = v2.split('.').map(Number);
@@ -95,7 +103,6 @@ function getKeyHash(key) {
 // Load state
 async function loadState() {
   try {
-    const fs = require('fs');
     const data = fs.readFileSync(STATE_FILE, 'utf8');
     state = JSON.parse(data);
     
@@ -106,7 +113,6 @@ async function loadState() {
     if (state.scannerToken) tokenToRole.set(state.scannerToken, { type: 'scanner' });
     if (state.opsToken) tokenToRole.set(state.opsToken, { type: 'ops' });
     
-    // Rebuild idempotency store from saved state
     if (state.idempotency) {
       for (const [key, value] of Object.entries(state.idempotency)) {
         idempotencyStore.set(key, value);
@@ -121,11 +127,8 @@ async function loadState() {
 
 // Save state
 async function saveState() {
-  if (typeof process !== 'undefined' && process.versions && process.versions.node) {
-    const fs = require('fs');
-    const saveState = { ...state, idempotency: Object.fromEntries(idempotencyStore) };
-    fs.writeFileSync(STATE_FILE, JSON.stringify(saveState, null, 2), 'utf8');
-  }
+  const saveState = { ...state, idempotency: Object.fromEntries(idempotencyStore) };
+  fs.writeFileSync(STATE_FILE, JSON.stringify(saveState, null, 2), 'utf8');
 }
 
 // Auth middleware
@@ -746,7 +749,7 @@ app.get('/exposures', authMiddleware(['team', 'ops']), (req, res) => {
       for (const pkg of packages) {
         if (pkg.ecosystem === advisory.ecosystem && pkg.package === advisory.package) {
           if (versionInRanges(pkg.version, advisory.ranges)) {
-            const fixBy = getFixByDay(Math.min(...deploymentScans.map(s => s.day), req.day), advisory.severity);
+            const fixBy = getFixByDay(Math.min(...deploymentScans.map(s => s.day)), advisory.severity);
             
             exposures.push({
               deployment_id: deployment.deployment_id,
@@ -830,7 +833,7 @@ app.post('/plans', authMiddleware(['ops']), dayMiddleware, idempotencyMiddleware
         if (pkg.ecosystem === advisory.ecosystem && pkg.package === advisory.package) {
           if (versionInRanges(pkg.version, advisory.ranges)) {
             // Find releasing versions that would close the exposure
-            const closingReleases = state.releases.filter(r => 
+            const ClosingReleases = state.releases.filter(r => 
               r.ecosystem === advisory.ecosystem &&
               r.package === advisory.package &&
               compareVersions(r.version, pkg.version) > 0
@@ -843,7 +846,7 @@ app.post('/plans', authMiddleware(['ops']), dayMiddleware, idempotencyMiddleware
               y.version === r.version
             );
             
-            if (!yanked && closingReleases.length > 0) {
+            if (!yanked && ClosingReleases.length > 0) {
               exposures.push({
                 deployment_id: deployment.deployment_id,
                 advisory_id: advisory.advisory_id,
@@ -980,180 +983,6 @@ app.get('/summary', authMiddleware(['ops']), (req, res) => {
     exploited_open: exploited,
     risk
   });
-});
-
-// Dashboard endpoint
-app.get('/dashboard', (req, res) => {
-  const html = `<!DOCTYPE html>
-<html>
-<head>
-  <title>Exposure Dashboard</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 20px; }
-    .header { margin-bottom: 20px; }
-    .token-input { padding: 8px; margin-right: 10px; }
-    .btn { padding: 8px 16px; cursor: pointer; }
-    .error { color: red; margin: 10px 0; }
-    .hidden { display: none; }
-    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
-    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-    th { background: #f5f5f5; }
-    .exploited { background: #ffcccc; }
-    .overdue { background: #ffe0b2; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <label for="token-input">Ops Token:</label>
-    <input type="text" id="token-input" class="token-input" placeholder="Enter ops token">
-    <button id="open-btn" class="btn">Load</button>
-    <button id="refresh-btn" class="btn" disabled>Refresh</button>
-  </div>
-  
-  <div id="error" class="error hidden"></div>
-  
-  <div id="results" class="hidden">
-    <h2>Fleet Summary</h2>
-    <p>Day: <span id="summary-day">0</span></p>
-    <p>Open Exposures: <span id="summary-open-exposures">0</span></p>
-    <p>Overdue: <span id="summary-overdue">0</span></p>
-    <p>Exploited: <span id="summary-exploited-open">0</span></p>
-    <p>Risk: <span id="summary-risk">0</span></p>
-    
-    <h2>Exposures</h2>
-    <div style="margin: 10px 0;">
-      <label>Ecosystem: </label>
-      <select id="ecosystem-filter">
-        <option value="">All</option>
-        <option value="plain">plain</option>
-        <option value="wren">wren</option>
-        <option value="heron">heron</option>
-        <option value="crane">crane</option>
-      </select>
-    </div>
-    
-    <div id="exposures"></div>
-  </div>
-  
-  <script>
-    let currentSummary = null;
-    
-    document.getElementById('open-btn').addEventListener('click', loadSummary);
-    document.getElementById('refresh-btn').addEventListener('click', loadSummary);
-    
-    function showError(msg) {
-      const el = document.getElementById('error');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-    }
-    
-    async function loadSummary() {
-      const token = document.getElementById('token-input').value;
-      const errorEl = document.getElementById('error');
-      const resultsEl = document.getElementById('results');
-      
-      errorEl.classList.add('hidden');
-      resultsEl.classList.add('hidden');
-      
-      try {
-        const res = await fetch('/summary', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
-        
-        if (res.status === 403 || res.status === 401) {
-          showError('Invalid token');
-          return;
-        }
-        
-        if (!res.ok) {
-          throw new Error('Failed to load');
-        }
-        
-        const data = await res.json();
-        currentSummary = data;
-        
-        document.getElementById('summary-day').textContent = data.day;
-        document.getElementById('summary-open-exposures').textContent = data.open_exposures;
-        document.getElementById('summary-overdue').textContent = data.overdue;
-        document.getElementById('summary-exploited-open').textContent = data.exploited_open;
-        document.getElementById('summary-risk').textContent = data.risk;
-        
-        resultsEl.classList.remove('hidden');
-        document.getElementById('refresh-btn').disabled = false;
-        
-        loadExposures();
-      } catch (e) {
-        showError('Failed to load: ' + e.message);
-      }
-    }
-    
-    async function loadExposures() {
-      const token = document.getElementById('token-input').value;
-      const ecosystem = document.getElementById('ecosystem-filter').value;
-      
-      let url = '/exposures?limit=50';
-      if (ecosystem) url += '&ecosystem=' + encodeURIComponent(ecosystem);
-      
-      try {
-        const res = await fetch(url, {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
-        
-        if (!res.ok) throw new Error('Failed');
-        
-        const data = await res.json();
-        const container = document.getElementById('exposures');
-        container.innerHTML = '';
-        
-        if (data.exposures.length === 0) {
-          container.innerHTML = '<p>No exposures found.</p>';
-          return;
-        }
-        
-        const table = document.createElement('table');
-        table.innerHTML = `
-          <thead><tr>
-            <th>Deployment</th>
-            <th>Advisory</th>
-            <th>Package</th>
-            <th>Version</th>
-            <th>Due</th>
-            <th>State</th>
-          </tr></thead>
-          <tbody></tbody>
-        `;
-        
-        for (const exp of data.exposures) {
-          let stateClass = '';
-          let stateText = 'open';
-          if (exp.exploited) { stateClass = 'exploited'; stateText = 'exploited'; }
-          else if (exp.overdue) { stateClass = 'overdue'; stateText = 'overdue'; }
-          
-          const tr = document.createElement('tr');
-          tr.className = stateClass;
-          tr.innerHTML = `
-            <td>${exp.deployment_id}</td>
-            <td>${exp.advisory_id}</td>
-            <td>${exp.ecosystem} ${exp.package}</td>
-            <td>${exp.version}</td>
-            <td>${exp.fix_by}</td>
-            <td>${stateText}</td>
-          `;
-          table.querySelector('tbody').appendChild(tr);
-        }
-        
-        container.appendChild(table);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    
-    document.getElementById('ecosystem-filter').addEventListener('change', loadExposures);
-  </script>
-</body>
-</html>`;
-  
-  res.status(200).send(html);
 });
 
 // Start server
