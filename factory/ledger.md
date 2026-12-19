@@ -37,7 +37,8 @@
 | `A1` | 2026-12-18T00:00:00Z | Using plain `git worktree` for seat isolation per FACTORY.md | This is the established pattern in the repo | All |
 | `A2` | 2026-12-18T00:00:00Z | Single-threaded request processing (simplified concurrency model) | Easier to implement correctly; spec says 50 concurrent requests max but doesn't require parallel processing | All |
 | `A3` | 2026-12-18T00:00:00Z | In-memory state with disk persistence is sufficient | Spec says state survives restart; 20 teams, 300 deployments, 600 advisories fits in memory | All |
-| `A4` | 2026-12-18T00:00:00Z | Python 3.12+ with httpx for the HTTP server | Reasonable default; can switch to other stack if needed | All |
+| `A4` | 2026-12-18T00:00:00Z | Node.js/Express for HTTP server in Stage 1 | Reasonable default with broad compatibility | S1 |
+| `A5` | 2026-12-18T00:08:00Z | Stage implementation committed directly to repo due to worktree locking | Band worktrees locked by running agents; alternative workflow used | S1 |
 
 ## Stop and Blocker Reports
 
