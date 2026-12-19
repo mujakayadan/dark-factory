@@ -17,8 +17,8 @@
 
 | Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `S1` | Core exposure tracking: deployments, releases, advisories, scans, exposures, plans, summary, idempotency, persistence | `challenges/exposure/test/test_sample.py` | `MERGED` | `feat/S1` | `395731a` | `MERGED` | `562b992` | Node.js implementation |
-| `S2` | Multi-ecosystem support, yanks, freezes, shared-slot planning, dashboard | `challenges/exposure/test/test_sample.py` + ecosystem tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S2 |  
+| `S1` | Core exposure tracking: deployments, releases, advisories, scans, exposures, plans, summary, idempotency, persistence | `challenges/exposure/test/test_sample.py` | `MERGED` | `feat/S1` | `395731a` | `MERGED` | `562b992` | Node.js Express implementation; ready for verify |
+| `S2` | Multi-ecosystem support, yanks, freezes, shared-slot planning, dashboard | `challenges/exposure/test/test_sample.py` + ecosystem tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S1 verification |
 | `S3` | Package dependencies, top-level tracking, historical queries (`as_of`) | `challenges/exposure/test/test_sample.py` + dependency tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S2 |
 | `S4` | Advisory amendments/withdrawals, late exploit reporting, late scans, `known` queries, accepted risk, failures | `challenges/exposure/test/test_sample.py` + revision tests | `PENDING` | `-` | `-` | `-` | `-` | Waiting for S3 |
 
