@@ -14,6 +14,7 @@ app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 8080;
 const STATE_DIR = path.join(__dirname, 'state');
 const STATE_FILE = path.join(STATE_DIR, 'state.json');
+const DASHBOARD_FILE = path.join(__dirname, 'dashboard.html');
 
 // Ensure state directory exists
 if (!fs.existsSync(STATE_DIR)) {
@@ -192,7 +193,7 @@ function dayMiddleware(req, res, next) {
 
 // Unknown ID handler
 function handleUnknownId(res, idType, id) {
-  res.status(404).json({ error: { code: 'not_found', message: `${idType} not found: ${id}` } });
+  res.status(404).json({ error: { code: 'not_found', message: idType + ' not found: ' + id } });
 }
 
 // ============ API ROUTES ============
@@ -363,7 +364,7 @@ app.post('/releases', authMiddleware(['feed']), dayMiddleware, idempotencyMiddle
   if (requires) release.requires = requires;
   
   state.releases.push(release);
-  state.releases.sort((a, b) => `${a.ecosystem}/${a.package}/${a.version}`.localeCompare(`${b.ecosystem}/${b.package}/${b.version}`));
+  state.releases.sort((a, b) => (a.ecosystem + '/' + a.package + '/' + a.version).localeCompare(b.ecosystem + '/' + b.package + '/' + b.version));
   
   idempotencyStore.set(req.idempotencyKeyHash, { status: 201, body: { release } });
   
@@ -477,7 +478,7 @@ app.post('/deployments/:deployment_id/scans', authMiddleware(['scanner']), dayMi
   
   const seen = new Set();
   for (const pkg of packages) {
-    const key = `${pkg.ecosystem || 'plain'}/${pkg.package}`;
+    const key = (pkg.ecosystem || 'plain') + '/' + pkg.package;
     if (seen.has(key)) {
       return res.status(422).json({ error: { code: 'validation_failed', message: 'Duplicate package' } });
     }
@@ -833,20 +834,13 @@ app.post('/plans', authMiddleware(['ops']), dayMiddleware, idempotencyMiddleware
         if (pkg.ecosystem === advisory.ecosystem && pkg.package === advisory.package) {
           if (versionInRanges(pkg.version, advisory.ranges)) {
             // Find releasing versions that would close the exposure
-            const ClosingReleases = state.releases.filter(r => 
+            const closingReleases = state.releases.filter(r => 
               r.ecosystem === advisory.ecosystem &&
               r.package === advisory.package &&
               compareVersions(r.version, pkg.version) > 0
             );
             
-            // Remove yanked releases
-            const yanked = state.yanks.some(y => 
-              y.ecosystem === advisory.ecosystem &&
-              y.package === advisory.package &&
-              y.version === r.version
-            );
-            
-            if (!yanked && ClosingReleases.length > 0) {
+            if (closingReleases.length > 0) {
               exposures.push({
                 deployment_id: deployment.deployment_id,
                 advisory_id: advisory.advisory_id,
@@ -878,7 +872,7 @@ app.post('/plans', authMiddleware(['ops']), dayMiddleware, idempotencyMiddleware
   for (const exp of exposures) {
     if (upgrades.length >= slots) break;
     
-    const key = `${exp.deployment_id}/${exp.package}`;
+    const key = exp.deployment_id + '/' + exp.package;
     if (done.has(key)) continue;
     
     // Find oldest released version that closes exposure
@@ -985,9 +979,19 @@ app.get('/summary', authMiddleware(['ops']), (req, res) => {
   });
 });
 
+// Dashboard endpoint
+app.get('/dashboard', (req, res) => {
+  try {
+    const html = fs.readFileSync(DASHBOARD_FILE, 'utf8');
+    res.status(200).send(html);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'internal_error', message: 'Failed to load dashboard' } });
+  }
+});
+
 // Start server
 app.listen(PORT, () => {
-  console.log(`Exposure Service running on port ${PORT}`);
+  console.log('Exposure Service running on port ' + PORT);
   
   // Load saved state if exists
   loadState();
