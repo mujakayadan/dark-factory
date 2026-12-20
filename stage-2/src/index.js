@@ -78,10 +78,36 @@ function comparePlainVersions(a, b) {
 // Wren version order
 // Format: MAJOR.MINOR.PATCH[-pre][+build]
 function _wrenOrder(v) {
-  // Remove build metadata for comparison
-  v = v.split('+')[0];
-  const match = /(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(v);
-  if (!match) throw new Error('Invalid wren version');
+  // Trim whitespace first
+  v = v.trim();
+  
+  // Remove build metadata for comparison (anything after +)
+  const buildIndex = v.indexOf('+');
+  const vForParse = buildIndex >= 0 ? v.substring(0, buildIndex) : v;
+  
+  // Try to match the basic version pattern (at least MAJOR.MINOR)
+  // This is more lenient than the original and handles edge cases
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?$/.exec(vForParse);
+  if (!match) {
+    // Debug: log the version to console so we can see what's failing
+    console.error(`_wrenOrder failed for version: "${v}" (length=${v.length}, charCodes=[${v.split('').map(c => c.charCodeAt(0)).join(',')}])`);
+    throw new Error('Invalid wren version');
+  }
+  const [, major, minor, patch, prerelease] = match;
+  const core = [parseInt(major), parseInt(minor), patch ? parseInt(patch) : 0];
+  if (!prerelease) {
+    return [core, 1, []];
+  }
+  const ids = [];
+  for (const id of prerelease.split('.')) {
+    if (/^\d+$/.test(id)) {
+      ids.push([1, parseInt(id)]);
+    } else {
+      ids.push([0, id]);
+    }
+  }
+  return [core, 0, ids];
+}
   const [, major, minor, patch, prerelease] = match;
   const core = [parseInt(major), parseInt(minor), parseInt(patch)];
   if (!prerelease) {
