@@ -16,3 +16,9 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# Node dependencies
+node_modules/
+package-lock.json
+stage-1/node_modules/
+stage-1/package-lock.json
