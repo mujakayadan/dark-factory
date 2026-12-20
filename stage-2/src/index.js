@@ -979,8 +979,8 @@ app.post('/advisories', (req, res) => {
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
   
-  // Update deployments' exposures
-  updateExposuresForAdvisory(advisory);
+  // Note: exposures are only created when a scan is received, not when an advisory is created.
+  // This matches the World's behavior where told() is only called when a scan is sent.
   
   saveState(state);
   
