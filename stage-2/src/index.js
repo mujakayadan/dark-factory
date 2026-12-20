@@ -695,19 +695,35 @@ app.post('/tokens', (req, res) => {
     return res.status(409).json(errorResponse('stale_time', 'day is stale'));
   }
   
-  // Validate token data - must have exactly one of role, feed, scanner, or team_id
+  // Validate token data - must have exactly one of role, feed, scanner, team_id, or by (World format)
   const hasRole = 'role' in body;
   const hasFeed = 'feed' in body;
   const hasScanner = 'scanner' in body;
   const hasTeamId = 'team_id' in body;
+  const hasBy = 'by' in body;
   
   const callerCount = (hasRole ? 1 : 0) + (hasFeed ? 1 : 0) + (hasScanner ? 1 : 0) + (hasTeamId ? 1 : 0);
-  if (callerCount !== 1) {
-    return res.status(422).json(errorResponse('validation_failed', 'exactly one of role, feed, scanner, or team_id required'));
+  if (callerCount !== 1 && !hasBy) {
+    return res.status(422).json(errorResponse('validation_failed', 'exactly one of role, feed, scanner, team_id, or by required'));
   }
   
   let callerType, callerId;
-  if (hasRole) {
+  if (hasBy) {
+    // World's format: {by: ops|feed|scanner|team, token: ...}
+    callerId = body.by;
+    if (body.token === undefined || body.token === null) {
+      return res.status(422).json(errorResponse('validation_failed', 'token required'));
+    }
+    if (body.by === 'ops') {
+      callerType = 'ops';
+    } else if (body.by === 'feed') {
+      callerType = 'feed';
+    } else if (body.by === 'scanner') {
+      callerType = 'scanner';
+    } else {
+      return res.status(422).json(errorResponse('validation_failed', 'invalid by value'));
+    }
+  } else if (hasRole) {
     if (body.role !== 'feed' && body.role !== 'scanner') {
       return res.status(422).json(errorResponse('validation_failed', 'role must be feed or scanner'));
     }
@@ -757,6 +773,8 @@ app.post('/tokens', (req, res) => {
     state.feedToken = body.token;
   } else if (callerType === 'scanner') {
     state.scannerToken = body.token;
+  } else if (callerType === 'ops') {
+    state.opsToken = body.token;
   } else {
     const team = state.teams.find(t => t.team_id === callerId);
     if (team) {
@@ -1491,20 +1509,25 @@ app.post('/plans', (req, res) => {
     // Get latest versions for each deployment from scans
     const deploymentVersions = {};
     for (const scan of state.scans) {
+      console.log("AUTOPLAN SCAN: deployment=" + scan.deployment_id + " packages=" + JSON.stringify(scan.packages));
       if (!deploymentVersions[scan.deployment_id]) {
         deploymentVersions[scan.deployment_id] = {};
       }
       for (const pkg of (scan.packages || [])) {
-        deploymentVersions[scan.deployment_id][pkg.ecosystem + '/' + pkg.package] = {
+        const pkgKey = pkg.ecosystem + '/' + pkg.package;
+        console.log("AUTOPLAN SCAN PKG: " + pkgKey + " version=" + pkg.version);
+        deploymentVersions[scan.deployment_id][pkgKey] = {
           ecosystem: pkg.ecosystem || 'plain',
           package: pkg.package,
           version: pkg.version
         };
       }
     }
+    console.log("AUTOPLAN deploymentVersions: " + JSON.stringify(deploymentVersions));
     
     // For each advisory, find deployments that run the exposed version
     for (const advisory of state.advisories) {
+      console.log("AUTOPLAN ADVISORY: " + JSON.stringify(advisory));
       
       for (const dep of state.deployments) {
         const deploymentId = dep.deployment_id;
@@ -1529,10 +1552,13 @@ app.post('/plans', (req, res) => {
         const depVersions = deploymentVersions[deploymentId] || {};
         const pkgKey = advisory.ecosystem + '/' + advisory.package;
         
+        console.log("AUTOPLAN: deployment=" + deploymentId + " pkgKey=" + pkgKey + " depVersions=" + JSON.stringify(depVersions));
+        
         if (depVersions[pkgKey]) {
           const depVersion = depVersions[pkgKey].version;
           const eco = advisory.ecosystem;
           const pkg = advisory.package;
+          console.log("AUTOPLAN: depVersion=" + depVersion + " fixedVersion=" + fixedVersion);
           
           // Find a fixed version that's newer than deployment version
           // and not yanked
@@ -1547,9 +1573,14 @@ app.post('/plans', (req, res) => {
             
             try {
               const cmp = compareVersions(eco, depVersion, fixedVersion);
-              if (cmp >= 0) continue; // Already at or newer than fixed version
+              console.log("AUTOPLAN compare: eco=" + eco + " " + depVersion + " vs " + fixedVersion + " = " + cmp);
+              if (cmp >= 0) {
+                console.log("AUTOPLAN: already at or newer than fixed version");
+                continue;
+              }
             } catch (e) {
-              continue; // Version comparison error
+              console.log("AUTOPLAN: version comparison error: " + e.message);
+              continue;
             }
             
             // Add upgrade - share slot if same eco+version
@@ -1559,6 +1590,7 @@ app.post('/plans', (req, res) => {
               totalSlots += 1;
             }
             upgrades.push({ deployment_id: deploymentId, ecosystem: eco, package: pkg, version: fixedVersion });
+            console.log("AUTOPLAN: adding upgrade for " + deploymentId + ": " + eco + "/" + pkg + "@" + fixedVersion);
             deploymentDone[deploymentId] = true;
           }
         }
