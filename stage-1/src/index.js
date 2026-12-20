@@ -1243,8 +1243,9 @@ function updateExposuresForScan(deploymentId, day, packages) {
             e.package === pkgVer.package
           );
           if (!existing) {
-            // opened_day is the later of scan day or advisory published day
-            const openedDay = Math.max(day, advisory.published_day);
+            // opened_day is the earliest day when rule 2 started to hold
+            // This is min(scan day, advisory published day)
+            const openedDay = Math.min(day, advisory.published_day);
             state.exposures.push({
               deployment_id: deploymentId,
               advisory_id: advisory.advisory_id,
