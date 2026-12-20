@@ -1461,15 +1461,9 @@ app.post('/plans', (req, res) => {
       }
     }
     
-    // Debug: log what we know
-    console.log(`Auto-plan day ${body.day}, slots ${body.slots}, advisories ${state.advisories.length}, deployments ${state.deployments.length}`);
-    console.log(`Deployment versions: ${JSON.stringify(deploymentVersions)}`);
-    
     // For each advisory, find deployments that run the exposed version
     for (const advisory of state.advisories) {
       if (totalSlots >= body.slots) break;
-      
-      console.log(`Checking advisory ${advisory.advisory_id}: ${advisory.ecosystem}/${advisory.package}, fixed: ${JSON.stringify(advisory.ranges?.[0]?.fixed)}`);
       
       for (const dep of state.deployments) {
         if (totalSlots >= body.slots) break;
@@ -1494,18 +1488,21 @@ app.post('/plans', (req, res) => {
           const eco = advisory.ecosystem;
           const pkg = advisory.package;
           
-          console.log(`  Deployment ${deploymentId} runs ${pkgKey}@${depVersion}, comparing to ${advisory.ranges?.[0]?.fixed}`);
-          
           // Find a fixed version that's newer than deployment version
+          // and not yanked
           if (advisory.ranges && advisory.ranges[0] && advisory.ranges[0].fixed) {
             const fixedVersion = advisory.ranges[0].fixed;
             
+            // Check if fixed version is yanked
+            const isYanked = state.yanks && state.yanks.some(y => 
+              y.ecosystem === eco && y.package === pkg && y.version === fixedVersion
+            );
+            if (isYanked) continue;
+            
             try {
               const cmp = compareVersions(eco, depVersion, fixedVersion);
-              console.log(`    Comparison: ${depVersion} vs ${fixedVersion} = ${cmp}`);
               if (cmp >= 0) continue; // Already at or newer than fixed version
             } catch (e) {
-              console.log(`    Comparison error: ${e.message}`);
               continue; // Version comparison error
             }
             
@@ -1517,7 +1514,6 @@ app.post('/plans', (req, res) => {
             }
             upgrades.push({ deployment_id: deploymentId, ecosystem: eco, package: pkg, version: fixedVersion });
             deploymentDone[deploymentId] = true;
-            console.log(`    Added upgrade: ${deploymentId} -> ${eco}/${pkg}@${fixedVersion}`);
           }
         }
       }
