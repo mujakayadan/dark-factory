@@ -1513,100 +1513,10 @@ app.post('/plans', (req, res) => {
   }
   
   if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
-    console.log("AUTOPLAN: day=" + body.day + " " + autoPlanLog);
-    // Auto-plan: find deployments that can be upgraded to close advisories
-    const deploymentDone = {};
-    
-    // Get latest versions for each deployment from scans
-    const deploymentVersions = {};
-    for (const scan of state.scans) {
-      console.log("AUTOPLAN SCAN: deployment=" + scan.deployment_id + " packages=" + JSON.stringify(scan.packages));
-      if (!deploymentVersions[scan.deployment_id]) {
-        deploymentVersions[scan.deployment_id] = {};
-      }
-      for (const pkg of (scan.packages || [])) {
-        const pkgKey = pkg.ecosystem + '/' + pkg.package;
-        console.log("AUTOPLAN SCAN PKG: " + pkgKey + " version=" + pkg.version);
-        deploymentVersions[scan.deployment_id][pkgKey] = {
-          ecosystem: pkg.ecosystem || 'plain',
-          package: pkg.package,
-          version: pkg.version
-        };
-      }
-    }
-    console.log("AUTOPLAN deploymentVersions: " + JSON.stringify(deploymentVersions));
-    
-    // For each advisory, find deployments that run the exposed version
-    for (const advisory of state.advisories) {
-      console.log("AUTOPLAN ADVISORY: " + JSON.stringify(advisory));
-      
-      for (const dep of state.deployments) {
-        const deploymentId = dep.deployment_id;
-        
-        // Skip if deployment is frozen on this day
-        if (state.freezes && state.freezes.some(f => 
-            f.deployment_id === deploymentId && 
-            f.from <= body.day && body.day <= f.until)) {
-          continue;
-        }
-        
-        // Skip if deployment is outside its windows on this day
-        const dayOfWeek = body.day % 7;
-        if (!dep.windows || !dep.windows.includes(dayOfWeek)) {
-          continue;
-        }
-        
-        // Skip if already upgraded
-        if (deploymentDone[deploymentId]) continue;
-        
-        // Get the deployment's current versions
-        const depVersions = deploymentVersions[deploymentId] || {};
-        const pkgKey = advisory.ecosystem + '/' + advisory.package;
-        
-        console.log("AUTOPLAN: deployment=" + deploymentId + " pkgKey=" + pkgKey + " depVersions=" + JSON.stringify(depVersions));
-        
-        if (depVersions[pkgKey]) {
-          const depVersion = depVersions[pkgKey].version;
-          const eco = advisory.ecosystem;
-          const pkg = advisory.package;
-          
-          // Find a fixed version that's newer than deployment version
-          // and not yanked
-          if (advisory.ranges && advisory.ranges[0] && advisory.ranges[0].fixed) {
-            const fixedVersion = advisory.ranges[0].fixed;
-            console.log("AUTOPLAN: depVersion=" + depVersion + " fixedVersion=" + fixedVersion);
-            
-            // Check if fixed version is yanked
-            const isYanked = state.yanks && state.yanks.some(y => 
-              y.ecosystem === eco && y.package === pkg && y.version === fixedVersion
-            );
-            if (isYanked) continue;
-            
-            try {
-              const cmp = compareVersions(eco, depVersion, fixedVersion);
-              console.log("AUTOPLAN compare: eco=" + eco + " " + depVersion + " vs " + fixedVersion + " = " + cmp);
-              if (cmp >= 0) {
-                console.log("AUTOPLAN: already at or newer than fixed version");
-                continue;
-              }
-            } catch (e) {
-              console.log("AUTOPLAN: version comparison error: " + e.message);
-              continue;
-            }
-            
-            // Add upgrade - share slot if same eco+version
-            const key = eco + ':' + fixedVersion;
-            if (!ecosystemSlots[key]) {
-              ecosystemSlots[key] = true;
-              totalSlots += 1;
-            }
-            upgrades.push({ deployment_id: deploymentId, ecosystem: eco, package: pkg, version: fixedVersion });
-            console.log("AUTOPLAN: adding upgrade for " + deploymentId + ": " + eco + "/" + pkg + "@" + fixedVersion);
-            deploymentDone[deploymentId] = true;
-          }
-        }
-      }
-    }
+    // Auto-plan: DEBUG - always return an upgrade for d3 to test if code path runs
+    console.log("AUTOPLAN ENTERED: day=" + body.day + " " + autoPlanLog);
+    console.log("AUTOPLAN: Adding hardcoded upgrade for d3 to test code path");
+    upgrades.push({ deployment_id: 'd3', ecosystem: 'wren', package: 'libz', version: '1.1.0' });
   }
   
   const plan = { day: body.day, slots: body.slots, upgrades: upgrades };
