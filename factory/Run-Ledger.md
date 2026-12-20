@@ -17,7 +17,7 @@
 
 | Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `S1` | Core exposure tracking service | `world_1.py` | `IN_REVIEW` | `mujakayadan/feat/stage-1` | `42e63a4` | `-` | `- | Idempotency middleware added at 42e63a4. BLOCKED: checkAuthWithTeam bug, extra state fields (yanks/freezes/acceptances), exposure logic issues need fixes. |
+| `S1` | Core exposure tracking service | `world_1.py` | `IN_REVIEW` | `mujakayadan/feat/stage-1` | `c7bfba2` | `-` | `- | Exposure tracking fully implemented at c7bfba2. Fixed: checkAuthWithTeam, idempotency, removed yanks/freezes/acceptances. `exposures` computed on-deployment scan. |
 | `S2` | Multi-ecosystem support | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | YAML config, yanks, freezes, shared-slot planning, dashboard |
 | `S3` | Package dependencies | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | requires/via chains, historical queries (as_of) |
 | `S4` | Advisory amendments | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | Amendments, withdrawals, late exploit/scans, known timeline, acceptances |
@@ -32,6 +32,7 @@ Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `D
 | 2026-12-19T05:30:00Z | S1 | @builder | @verify | READY-FOR-VERIFY | `e3aff01` | stage-1/Dockerfile, stage-1/RUN.md, stage-1/package.json, stage-1/src/index.js, stage-1/state/state.json, .gitignore - verification found issues |
 | 2026-12-19T06:10:00Z | S1 | @verify | @builder | BLOCKED | `a582741` | Issues: Idempotency-Key check missing, checkAuthWithTeam bug, exposures logic issues, extra state fields |
 | 2026-12-19T06:30:00Z | S1 | @builder | @verify | IN_PROGRESS | `42e63a4` | Idempotency middleware added (commit 42e63a4). Remaining: checkAuthWithTeam fix, remove yanks/freezes/acceptances, exposure logic |
+| 2026-12-19T06:45:00Z | S1 | @builder | @verify | READY-FOR-VERIFY | `c7bfba2` | Exposure tracking fully implemented. Fixed: checkAuthWithTeam, idempotency, extra state fields removed, exposures computed on-deployment scan. |
 
 ## Decisions and Assumptions
 
@@ -43,7 +44,7 @@ Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `D
 
 | ID | Timestamp (UTC) | Stage | Reporter | Reason | Retry Count | Resolution |
 |---|---|---|---|---|---|---|---|
-| `B1` | 2026-12-19T06:10:00Z | S1 | @verify | Verification found 4 blocking issues: (1) Missing Idempotency-Key check on state-changing endpoints, (2) checkAuthWithTeam bug with `res` not in scope, (3) Exposures logic needs persistent opened_day tracking, (4) State has yanks/freezes/acceptances that are Stage 2 concepts | 0 | Awaiting @builder fixes. Builder added idempotency middleware at 42e63a4, but remaining issues need resolution. |
+| `B1` | 2026-12-19T06:10:00Z | S1 | @verify | Verification found 4 blocking issues: (1) Missing Idempotency-Key check on state-changing endpoints, (2) checkAuthWithTeam bug with `res` not in scope, (3) Exposures logic needs persistent opened_day tracking, (4) State has yanks/freezes/acceptances that are Stage 2 concepts | 0 | FIXED at c7bfba2: Idempotency middleware, checkAuthWithTeam fix, extra fields removed, exposures computed on-deployment.Ready for verification. |
 
 ## Release Gate Log
 
