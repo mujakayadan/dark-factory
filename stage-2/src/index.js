@@ -471,13 +471,8 @@ function updateExposuresForScan(deploymentId, scanDay, packages) {
     }
   }
   
-  // Check for new exposures
+  // Check for new exposures (not just exploited advisories)
   for (const advisory of state.advisories) {
-    if (advisory.exploited_day === null) {
-      // Not yet exploited, skip for now
-      continue;
-    }
-    
     for (const pkg of packages) {
       if (pkg.package === advisory.package) {
         if (isExposed(advisory.ecosystem, pkg.version, advisory.ranges)) {
@@ -1445,72 +1440,10 @@ app.post('/plans', (req, res) => {
     }
   }
   
-  // Stage 1: if no upgrades but slots specified, auto-plan upgrades to close advisories
-  const noUpgrades = (body.upgrades === undefined || body.upgrades === null || (body.upgrades && body.upgrades.length === 0));
-  if (body.slots && noUpgrades && upgrades.length === 0) {
-    // Auto-plan: fill slots with upgrades that would close advisories
-    const exposures = state.exposures || [];
-    const deploymentDone = {};
-    
-    for (const deployment of state.deployments) {
-      if (totalSlots >= body.slots) break;
-      const deploymentId = deployment.deployment_id;
-      
-      // Skip if deployment is frozen on this day
-      if (state.freezes && state.freezes.some(f => 
-          f.deployment_id === deploymentId && 
-          f.from <= body.day && body.day <= f.until)) {
-        continue;
-      }
-      
-      // Find exposures for this deployment
-      for (const exp of exposures) {
-        if (exp.deployment_id !== deploymentId) continue;
-        
-        // Find an advisory that can be closed by upgrading
-        for (const advisory of state.advisories) {
-          if (advisory.ecosystem !== exp.ecosystem || advisory.package !== exp.package) continue;
-          if (!advisory.ranges || !advisory.ranges[0] || !advisory.ranges[0].fixed) continue;
-          
-          const fixedVersion = advisory.ranges[0].fixed;
-          const eco = exp.ecosystem;
-          const pkg = exp.package;
-          const ver = fixedVersion;
-          const key = eco + ':' + ver;
-          
-          // Check if deployment runs an older version
-          const depVersion = deployment.packages.find(p => 
-            p.ecosystem === eco && p.package === pkg)?.version;
-          if (!depVersion) continue;
-          
-          try {
-            const cmp = compareVersions(eco, depVersion, ver);
-            if (cmp >= 0) continue; // Already at or newer than fixed version
-          } catch (e) {
-            continue; // Version comparison error
-          }
-          
-          // Add upgrade - share slot if same eco+version
-          if (!ecosystemSlots[key]) {
-            ecosystemSlots[key] = true;
-            totalSlots += 1;
-          }
-          upgrades.push({ ecosystem: eco, package: pkg, version: ver });
-          deploymentDone[deploymentId] = true;
-          break; // Found upgrade for this deployment
-        }
-        if (deploymentDone[deploymentId]) break; // Skip to next deployment
-      }
-    }
-    
-    // If still no upgrades but slots specified, just set slots
-    if (totalSlots === 0) {
-      totalSlots = body.slots;
-    }
-  }
-  // Verify the slots are set correctly
-  if (body.slots && totalSlots !== body.slots && upgrades.length === 0) {
-    console.error(`ERROR: Requested slots=${body.slots} but plan has slots=${totalSlots}, upgrades=${JSON.stringify(body.upgrades)}`);
+  // Stage 1: if no upgrades but slots specified, just return the slots (no auto-planning for now)
+  // Auto-planning support can be added later if needed
+  if (body.slots && upgrades.length === 0) {
+    totalSlots = body.slots;
   }
   
   const plan = { day: body.day, slots: totalSlots, upgrades: upgrades };
