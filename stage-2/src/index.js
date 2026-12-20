@@ -1128,6 +1128,11 @@ app.get('/deployments/:deployment_id', (req, res) => {
     return res.status(404).json(errorResponse('not_found', 'deployment not found'));
   }
   
+  // Stage 1: team can only see their own deployments
+  if (req.teamId && deployment.team_id !== req.teamId) {
+    return res.status(404).json(errorResponse('not_found', 'deployment not found'));
+  }
+  
   // Get latest scan for this deployment
   const deploymentScans = state.scans
     .filter(s => s.deployment_id === req.params.deployment_id)
@@ -1315,7 +1320,61 @@ app.get('/advisories/:advisory_id', (req, res) => {
   res.status(200).json({ advisory: advisory });
 });
 
-// Exposures endpoint with ecosystem filter
+// Summary endpoint (Stage 1)
+app.get('/summary', (req, res) => {
+  const authResult = checkAuth(req, ['ops']);
+  if (authResult) return authResult;
+  
+  // Get latest scans for each deployment
+  const deployments = state.deployments.map(d => {
+    const deploymentScans = state.scans
+      .filter(s => s.deployment_id === d.deployment_id)
+      .sort((a, b) => b.day - a.day || b.seq - a.seq);
+    
+    const lastScan = deploymentScans[0];
+    const packages = lastScan ? lastScan.packages : [];
+    
+    // Count exposures for this deployment
+    const exposures = state.exposures
+      .filter(e => e.deployment_id === d.deployment_id)
+      .sort((a, b) => b.opened_day - a.opened_day);
+    
+    // Calculate risk: sum of severity * likelihood for all exposures
+    const risk = exposures.reduce((sum, e) => sum + e.severity * e.likelihood, 0);
+    
+    return {
+      deployment_id: d.deployment_id,
+      team_id: d.team_id,
+      criticality: d.criticality,
+      windows: d.windows,
+      packages: packages.map(p => ({ package: p.package, version: p.version })),
+      last_scan_day: lastScan ? lastScan.day : null,
+      exposures: exposures.length,
+      risk: risk
+    };
+  });
+  
+  // Count total advisories
+  const totalAdvisories = state.advisories.length;
+  const exploitedAdvisories = state.advisories.filter(a => a.exploited_day !== null).length;
+  
+  // Count total exposures (by advisory)
+  const totalExposures = state.exposures.length;
+  const exploitedExposures = state.exposures.filter(e => e.exploited_day !== null).length;
+  
+  res.status(200).json({
+    summary: {
+      total_advisories: totalAdvisories,
+      exploited_advisories: exploitedAdvisories,
+      total_exposures: totalExposures,
+      exploited_exposures: exploitedExposures
+    },
+    deployments: deployments,
+    risk: deployments.reduce((sum, d) => sum + d.risk, 0)
+  });
+});
+
+// Exposures endpoint with ecosystem filter (Stage 1/2)
 app.get('/exposures', (req, res) => {
   const authResult = checkAuth(req, ['ops']);
   if (authResult) return authResult;
@@ -1328,7 +1387,8 @@ app.get('/exposures', (req, res) => {
     exposures = exposures.filter(e => e.ecosystem === ecosystem);
   }
   
-  res.status(200).json({ exposures: exposures });
+  // Stage 1: has_more field
+  res.status(200).json({ exposures: exposures, has_more: false });
 });
 
 // Plans endpoint
@@ -1349,19 +1409,35 @@ app.post('/plans', (req, res) => {
     return res.status(422).json(errorResponse('validation_failed', 'invalid request body'));
   }
   
+  if (typeof body.day !== 'number') {
+    return res.status(422).json(errorResponse('validation_failed', 'day must be a number'));
+  }
+  
+  // Stage 1: support slots parameter
+  // Stage 2: support upgrades parameter
+  // Both are accepted together
+  
   const upgrades = [];
   let totalSlots = 0;
   const ecosystemSlots = {};
   
+  // Handle upgrades from request (Stage 2)
   for (const upgrade of body.upgrades || []) {
     const eco = upgrade.ecosystem || 'plain';
     upgrades.push({ ecosystem: eco, package: upgrade.package, version: upgrade.version });
     
+    // Plan upgrades to same version in same ecosystem share a slot
     const key = eco + ':' + upgrade.version;
     if (!ecosystemSlots[key]) {
       ecosystemSlots[key] = true;
       totalSlots += 1;
     }
+  }
+  
+  // Stage 1: if no upgrades but slots specified, create placeholder plan
+  if (body.slots && body.upgrades === undefined && upgrades.length === 0) {
+    totalSlots = body.slots;
+    // Return a plan with the requested slots, no upgrades
   }
   
   const plan = { day: body.day, slots: totalSlots, upgrades: upgrades };
