@@ -269,11 +269,11 @@ function compareCraneVersions(a, b) {
   const ulen = Math.max(oa[1].length, ob[1].length);
   for (let i = 0; i < ulen; i++) {
     const arun = oa[1][i] || [[0], 0];
-    const brun = ob[1][i] || [[0], 0];
-    const alen = Math.max(arun.length, brun.length);
+    const Brun = ob[1][i] || [[0], 0];
+    const alen = Math.max(arun.length, Brun.length);
     for (let j = 0; j < alen; j++) {
-      if (arun[j] < brun[j]) return -1;
-      if (arun[j] > brun[j]) return 1;
+      if (arun[j] < Brun[j]) return -1;
+      if (arun[j] > Brun[j]) return 1;
     }
   }
   
@@ -382,12 +382,13 @@ function isValidId(id) {
   return /^[A-Za-z0-9_.:-]{1,64}$/.test(id);
 }
 
-// Helper: check for duplicate packages in list
+// Helper: check for duplicate packages in list (same ecosystem+package combination)
 function hasDuplicatePackages(packages) {
   const seen = new Set();
   for (const pkg of packages) {
-    if (seen.has(pkg.package)) return true;
-    seen.add(pkg.package);
+    const key = `${pkg.ecosystem || 'plain'}:${pkg.package}`;
+    if (seen.has(key)) return true;
+    seen.add(key);
   }
   return false;
 }
@@ -1314,338 +1315,6 @@ app.get('/advisories/:advisory_id', (req, res) => {
   res.status(200).json({ advisory: advisory });
 });
 
-// Yanks endpoint
-app.post('/yanks', (req, res) => {
-  const authResult = checkAuth(req, ['feed']);
-  if (authResult) return authResult;
-  
-  const body = req.body;
-  if (!body || typeof body !== 'object') {
-    return res.status(422).json(errorResponse('validation_failed', 'invalid request body'));
-  }
-  
-  if (typeof body.day !== 'number') {
-    return res.status(422).json(errorResponse('validation_failed', 'day must be a number'));
-  }
-  
-  // Check for stale time
-  if (body.day < state.highestDay) {
-    return res.status(409).json(errorResponse('stale_time', 'day is stale'));
-  }
-  
-  // Validate ecosystem - optional
-  const ecosystem = body.ecosystem;
-  if (ecosystem !== undefined && ecosystem !== null) {
-    if (ecosystem !== 'plain' && ecosystem !== 'wren' && ecosystem !== 'heron' && ecosystem !== 'crane') {
-      return res.status(422).json(errorResponse('validation_failed', 'invalid ecosystem'));
-    }
-  }
-  
-  const eco = ecosystem || 'plain';
-  
-  // Validate package name
-  if (!isValidPackageName(body.package)) {
-    return res.status(422).json(errorResponse('validation_failed', 'invalid package name'));
-  }
-  
-  // Validate version
-  if (!isValidEcosystemVersion(eco, body.version)) {
-    return res.status(422).json(errorResponse('validation_failed', 'invalid version'));
-  }
-  
-  // Check if release exists
-  const existingRelease = state.releases.find(r => 
-    r.ecosystem === eco && r.package === body.package && compareVersions(eco, r.version, body.version) === 0
-  );
-  
-  if (!existingRelease) {
-    return res.status(409).json(errorResponse('unknown_release', 'release not found'));
-  }
-  
-  // Check if already yanked
-  const existingYank = state.yanks.find(y => 
-    y.ecosystem === eco && y.package === body.package && compareVersions(eco, y.version, body.version) === 0
-  );
-  
-  if (existingYank) {
-    return res.status(409).json(errorResponse('already_yanked', 'version already yanked'));
-  }
-  
-  // Add yank
-  state.yanks.push({
-    ecosystem: eco,
-    package: body.package,
-    version: existingRelease.version, // Use original version text
-    day: body.day
-  });
-  
-  // Update highest day
-  state.highestDay = Math.max(state.highestDay, body.day);
-  saveState(state);
-  
-  res.status(200).json({ yank: { ecosystem: eco, package: body.package, version: existingRelease.version, day: body.day } });
-});
-
-// Freezes endpoint
-app.post('/freezes', (req, res) => {
-  const authResult = checkAuth(req, ['team', 'ops']);
-  if (authResult) return authResult;
-  
-  const body = req.body;
-  if (!body || typeof body !== 'object') {
-    return res.status(422).json(errorResponse('validation_failed', 'invalid request body'));
-  }
-  
-  if (!body.deployment_id || typeof body.deployment_id !== 'string') {
-    return res.status(422).json(errorResponse('validation_failed', 'deployment_id required'));
-  }
-  
-  if (!body.from || typeof body.from !== 'number') {
-    return res.status(422).json(errorResponse('validation_failed', 'from day required'));
-  }
-  
-  if (!body.until || typeof body.until !== 'number') {
-    return res.status(422).json(errorResponse('validation_failed', 'until day required'));
-  }
-  
-  if (!body.day || typeof body.day !== 'number') {
-    return res.status(422).json(errorResponse('validation_failed', 'day required'));
-  }
-  
-  // Check for stale time
-  if (body.day < state.highestDay) {
-    return res.status(409).json(errorResponse('stale_time', 'day is stale'));
-  }
-  
-  // Check if deployment exists
-  let deployment = state.deployments.find(d => d.deployment_id === body.deployment_id);
-  
-  // If team caller, they can only freeze their own deployments
-  if (req.teamId) {
-    deployment = state.deployments.find(d => 
-      d.deployment_id === body.deployment_id && d.team_id === req.teamId
-    );
-    if (!deployment) {
-      return res.status(404).json(errorResponse('not_found', 'deployment not found or access denied'));
-    }
-  } else {
-    if (!deployment) {
-      return res.status(404).json(errorResponse('not_found', 'deployment not found'));
-    }
-  }
-  
-  // Validate range
-  if (body.from < body.day) {
-    return res.status(422).json(errorResponse('validation_failed', 'from must be >= day'));
-  }
-  
-  if (body.until < body.from) {
-    return res.status(422).json(errorResponse('validation_failed', 'until must be >= from'));
-  }
-  
-  // Determine who froze it - ops or the team that owns the deployment
-  const frozenBy = req.teamId ? req.teamId : 'ops';
-  
-  // Add freeze
-  state.freezes.push({
-    deployment_id: body.deployment_id,
-    from: body.from,
-    until: body.until,
-    day: body.day,
-    by: frozenBy
-  });
-  
-  // Update highest day
-  state.highestDay = Math.max(state.highestDay, body.day);
-  saveState(state);
-  
-  res.status(201).json({ freeze: { deployment_id: body.deployment_id, from: body.from, until: body.until, day: body.day } });
-});
-
-// Deployments endpoint - get single
-app.get('/deployments/:deployment_id', (req, res) => {
-  const authResult = checkAuthWithTeam(req, res, ['team', 'ops']);
-  if (authResult) return authResult;
-  
-  const deployment = state.deployments.find(d => d.deployment_id === req.params.deployment_id);
-  if (!deployment) {
-    return res.status(404).json(errorResponse('not_found', 'deployment not found'));
-  }
-  
-  // Get latest scan for this deployment
-  const deploymentScans = state.scans
-    .filter(s => s.deployment_id === req.params.deployment_id)
-    .sort((a, b) => b.day - a.day || b.seq - a.seq);
-  
-  const lastScan = deploymentScans[0];
-  const packages = lastScan ? lastScan.packages : [];
-  
-  res.status(200).json({
-    deployment: {
-      deployment_id: deployment.deployment_id,
-      team_id: deployment.team_id,
-      criticality: deployment.criticality,
-      windows: deployment.windows,
-      packages: packages.map(p => ({ package: p.package, version: p.version })),
-      last_scan_day: lastScan ? lastScan.day : null
-    }
-  });
-});
-
-// Deployments scans endpoint
-app.post('/deployments/:deployment_id/scans', (req, res) => {
-  const authResult = checkAuth(req, ['scanner']);
-  if (authResult) return authResult;
-  
-  const deployment = state.deployments.find(d => d.deployment_id === req.params.deployment_id);
-  if (!deployment) {
-    return res.status(404).json(errorResponse('not_found', 'deployment not found'));
-  }
-  
-  const body = req.body;
-  if (!body || typeof body !== 'object') {
-    return res.status(422).json(errorResponse('validation_failed', 'invalid request body'));
-  }
-  
-  if (typeof body.day !== 'number') {
-    return res.status(422).json(errorResponse('validation_failed', 'day must be a number'));
-  }
-  
-  // Check for stale time
-  if (body.day < state.highestDay) {
-    return res.status(409).json(errorResponse('stale_time', 'day is stale'));
-  }
-  
-  // Validate packages
-  if (!Array.isArray(body.packages)) {
-    return res.status(422).json(errorResponse('validation_failed', 'packages must be an array'));
-  }
-  
-  // Check for duplicate packages
-  if (hasDuplicatePackages(body.packages)) {
-    return res.status(422).json(errorResponse('validation_failed', 'duplicate package in request'));
-  }
-  
-  // Validate each package
-  const releasesByPackage = {};
-  for (const r of state.releases) {
-    if (!releasesByPackage[r.package]) releasesByPackage[r.package] = [];
-    releasesByPackage[r.package].push({ version: r.version, ecosystem: r.ecosystem });
-  }
-  
-  for (const pkg of body.packages) {
-    if (!isValidPackageName(pkg.package)) {
-      return res.status(422).json(errorResponse('validation_failed', 'invalid package name'));
-    }
-    if (!isValidEcosystemVersion(pkg.ecosystem || 'plain', pkg.version)) {
-      return res.status(422).json(errorResponse('validation_failed', 'invalid version'));
-    }
-    // Check if version was released
-    const pkgReleases = releasesByPackage[pkg.package];
-    const eco = pkg.ecosystem || 'plain';
-    if (!pkgReleases || !pkgReleases.some(r => r.ecosystem === eco && compareVersions(eco, r.version, pkg.version) === 0)) {
-      return res.status(409).json(errorResponse('unknown_release', 'version has not been released'));
-    }
-  }
-  
-  // Store scan
-  const scanSeq = state.scans.filter(s => s.deployment_id === req.params.deployment_id).length;
-  state.scans.push({
-    deployment_id: req.params.deployment_id,
-    day: body.day,
-    seq: scanSeq,
-    packages: body.packages.map(p => ({ 
-      ecosystem: p.ecosystem || 'plain',
-      package: p.package, 
-      version: p.version 
-    }))
-  });
-  
-  // Update exposures
-  updateExposuresForScan(req.params.deployment_id, body.day, body.packages);
-  
-  // Update highest day
-  state.highestDay = Math.max(state.highestDay, body.day);
-  saveState(state);
-  
-  res.status(200).json({
-    deployment: {
-      deployment_id: deployment.deployment_id,
-      team_id: deployment.team_id,
-      criticality: deployment.criticality,
-      windows: deployment.windows,
-      packages: body.packages.map(p => ({ package: p.package, version: p.version })),
-      last_scan_day: body.day
-    }
-  });
-});
-
-// Deployments changes endpoint
-app.post('/deployments/:deployment_id/changes', (req, res) => {
-  const authResult = checkAuth(req, ['ops']);
-  if (authResult) return authResult;
-  
-  const deployment = state.deployments.find(d => d.deployment_id === req.params.deployment_id);
-  if (!deployment) {
-    return res.status(404).json(errorResponse('not_found', 'deployment not found'));
-  }
-  
-  const body = req.body;
-  if (!body || typeof body !== 'object') {
-    return res.status(422).json(errorResponse('validation_failed', 'invalid request body'));
-  }
-  
-  if (typeof body.day !== 'number') {
-    return res.status(422).json(errorResponse('validation_failed', 'day must be a number'));
-  }
-  
-  // Check for stale time
-  if (body.day < state.highestDay) {
-    return res.status(409).json(errorResponse('stale_time', 'day is stale'));
-  }
-  
-  // At least one of criticality or windows required
-  const hasCriticality = 'criticality' in body;
-  const hasWindows = 'windows' in body;
-  if (!hasCriticality && !hasWindows) {
-    return res.status(422).json(errorResponse('validation_failed', 'at least one of criticality or windows required'));
-  }
-  
-  if (hasCriticality) {
-    if (typeof body.criticality !== 'number' || body.criticality < 1 || body.criticality > 5) {
-      return res.status(422).json(errorResponse('validation_failed', 'criticality must be 1-5'));
-    }
-    deployment.criticality = body.criticality;
-  }
-  
-  if (hasWindows) {
-    if (!Array.isArray(body.windows) || body.windows.length === 0) {
-      return res.status(422).json(errorResponse('validation_failed', 'windows must be a non-empty array'));
-    }
-    for (const w of body.windows) {
-      if (typeof w !== 'number' || w < 0 || w > 6) {
-        return res.status(422).json(errorResponse('validation_failed', 'windows must be integers 0-6'));
-      }
-    }
-    deployment.windows = body.windows;
-  }
-  
-  // Update highest day
-  state.highestDay = Math.max(state.highestDay, body.day);
-  saveState(state);
-  
-  res.status(200).json({
-    deployment: {
-      deployment_id: deployment.deployment_id,
-      team_id: deployment.team_id,
-      criticality: deployment.criticality,
-      windows: deployment.windows,
-      packages: [],
-      last_scan_day: null
-    }
-  });
-});
-
 // Exposures endpoint with ecosystem filter
 app.get('/exposures', (req, res) => {
   const authResult = checkAuth(req, ['ops']);
@@ -1697,126 +1366,93 @@ app.post('/plans', (req, res) => {
   
   const plan = { day: body.day, slots: totalSlots, upgrades: upgrades };
   state.plans.push(plan);
-  res.status(201).json({ plan: plan });
-});
-
-// Summary endpoint
-app.get('/summary', (req, res) => {
-  const authResult = checkAuth(req, ['ops']);
-  if (authResult) return authResult;
   
-  const openExposures = state.exposures.filter(e => !e.fixed_day).length;
-  const overdueExposures = state.exposures.filter(e => 
-    !e.fixed_day && state.highestDay >= getFixByDay(e.opened_day, e.severity)
-  ).length;
-  const exploitedOpen = state.exposures.filter(e => 
-    e.exploited_day !== null && !e.fixed_day
-  ).length;
-  
-  let riskScore = 0;
-  for (const exp of state.exposures) {
-    if (!exp.fixed_day) riskScore += exp.severity;
-  }
-  
-  res.status(200).json({
-    summary: {
-      day: state.highestDay,
-      open_exposures: openExposures,
-      overdue: overdueExposures,
-      exploited_open: exploitedOpen,
-      risk: riskScore
-    }
-  });
-});
-
-// Export endpoint
-app.get('/export', (req, res) => {
-  const authResult = checkAuth(req, ['ops']);
-  if (authResult) return authResult;
-  res.status(200).json({ state: state });
-});
-
-// Import endpoint
-app.post('/import', (req, res) => {
-  const authResult = checkAuth(req, ['ops']);
-  if (authResult) return authResult;
-  
-  const body = req.body;
-  if (!body || typeof body !== 'object' || !body.state) {
-    return res.status(422).json(errorResponse('validation_failed', 'invalid request body'));
-  }
-  
-  const requiredKeys = ['highestDay', 'teams', 'deployments', 'feedToken', 'scannerToken', 'opsToken', 'releases', 'advisories', 'scans', 'plans', 'exposures', 'idempotency', 'yanks', 'freezes'];
-  for (const key of requiredKeys) {
-    if (!(key in body.state)) {
-      return res.status(422).json(errorResponse('validation_failed', 'missing key: ' + key));
-    }
-  }
-  
-  state = JSON.parse(JSON.stringify(body.state));
+  // Update highest day
+  state.highestDay = Math.max(state.highestDay, body.day);
   saveState(state);
-  res.status(200).json({ message: 'imported' });
+  
+  res.status(201).json({ plan: plan });
 });
 
 // Dashboard endpoint
 app.get('/dashboard', (req, res) => {
-  const { token } = req.query;
+  const authResult = checkAuth(req, ['ops']);
+  if (authResult) return authResult;
   
-  if (!token || typeof token !== 'string') {
-    return res.status(401).send('Unauthorized');
-  }
+  // Get latest scans for each deployment
+  const deployments = state.deployments.map(d => {
+    const deploymentScans = state.scans
+      .filter(s => s.deployment_id === d.deployment_id)
+      .sort((a, b) => b.day - a.day || b.seq - a.seq);
+    
+    const lastScan = deploymentScans[0];
+    const packages = lastScan ? lastScan.packages : [];
+    
+    // Count exposures for this deployment
+    const exposures = state.exposures
+      .filter(e => e.deployment_id === d.deployment_id)
+      .sort((a, b) => b.opened_day - a.opened_day);
+    
+    // Count yanked releases for this deployment
+    const yanked = state.yanks.filter(y => {
+      // Check if any package in the latest scan matches the yank
+      return packages.some(p => 
+        p.package === y.package && 
+        compareVersions(p.ecosystem || 'plain', p.version, y.version) === 0
+      );
+    });
+    
+    return {
+      deployment_id: d.deployment_id,
+      team_id: d.team_id,
+      criticality: d.criticality,
+      windows: d.windows,
+      packages: packages.map(p => ({ 
+        package: p.package, 
+        version: p.version,
+        ecosystem: p.ecosystem || 'plain'
+      })),
+      last_scan_day: lastScan ? lastScan.day : null,
+      exposures: exposures.map(e => ({
+        advisory_id: e.advisory_id,
+        ecosystem: e.ecosystem,
+        package: e.package,
+        version: e.version,
+        opened_day: e.opened_day,
+        fixed_day: e.fixed_day,
+        severity: e.severity,
+        likelihood: e.likelihood,
+        exploited_day: e.exploited_day
+      })),
+      yanked: yanked.map(y => ({
+        ecosystem: y.ecosystem,
+        package: y.package,
+        version: y.version,
+        day: y.day
+      }))
+    };
+  });
   
-  const isOpsToken = token === state.opsToken || 
-    state.teams.some(t => t.token === token) ||
-    token === state.feedToken || token === state.scannerToken;
+  // Count total advisories
+  const totalAdvisories = state.advisories.length;
+  const exploitedAdvisories = state.advisories.filter(a => a.exploited_day !== null).length;
   
-  if (!isOpsToken) {
-    return res.status(401).send('Unauthorized');
-  }
+  // Count total exposures (by advisory)
+  const totalExposures = state.exposures.length;
+  const exploitedExposures = state.exposures.filter(e => e.exploited_day !== null).length;
   
-  const openExposures = state.exposures.filter(e => !e.fixed_day).length;
-  const overdueExposures = state.exposures.filter(e => 
-    !e.fixed_day && state.highestDay >= getFixByDay(e.opened_day, e.severity)
-  ).length;
-  const exploitedOpen = state.exposures.filter(e => 
-    e.exploited_day !== null && !e.fixed_day
-  ).length;
-  
-  let riskScore = 0;
-  for (const exp of state.exposures) {
-    if (!exp.fixed_day) riskScore += exp.severity;
-  }
-  
-  let exposuresHtml = '<h2>Exposures (' + openExposures + ')</h2><table><thead><tr><th>Deployment</th><th>Advisory</th><th>Package</th><th>Version</th><th>Ecosystem</th><th>Opened</th><th>Severity</th><th>Exploited</th></tr></thead><tbody>';
-  
-  for (const e of state.exposures) {
-    const expOverdue = !e.fixed_day && state.highestDay >= getFixByDay(e.opened_day, e.severity);
-    const expExploited = e.exploited_day !== null;
-    exposuresHtml += '<tr data-testid="exposure-' + e.deployment_id + '-' + e.advisory_id + '"><td>' + e.deployment_id + '</td><td>' + e.advisory_id + '</td><td>' + e.package + '</td><td>' + e.version + '</td><td>' + e.ecosystem + '</td><td>' + e.opened_day + '</td><td>' + e.severity + '</td><td>' + (expExploited ? e.exploited_day : '-') + '</td></tr>';
-  }
-  
-  exposuresHtml += '</tbody></table>';
-  
-  const dashboardHtml = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Exposure Dashboard</title><style>body{font-family:Arial,sans-serif;margin:20px;background:#1a1a2e;color:#eee;}.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}.summary{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px;}.card{background:#16213e;padding:15px;border-radius:8px;}.card h3{margin:0 0 10px 0;font-size:14px;color:#888;}.card .value{font-size:24px;font-weight:bold;}.card .value.overdue{color:#e94560;}.card .value.exploited{color:#ff0000;}.card .value.risk{color:#ffd700;}.filters{margin-top:20px;}.exposures{margin-top:20px;}table{width:100%;border-collapse:collapse;margin-top:10px;}th,td{padding:10px;text-align:left;border-bottom:1px solid #333;}th{background:#16213e;}</style></head><body><div class="header"><h1>Exposure Dashboard</h1><div><span class="token" data-testid="dashboard-token">' + token.substring(0, 8) + '...</span><button data-testid="dashboard-refresh" onclick="location.reload()">Refresh</button><button data-testid="dashboard-open" onclick="document.getElementById(&quot;exposures-container&quot;).classList.toggle(&quot;hidden&quot;)">Toggle Exposures</button></div></div><div class="summary"><div class="card"><h3>Open Exposures</h3><div class="value" data-testid="summary-open-exposures">' + openExposures + '</div></div><div class="card"><h3>Overdue</h3><div class="value overdue" data-testid="summary-overdue">' + overdueExposures + '</div></div><div class="card"><h3>Exploited (Open)</h3><div class="value exploited" data-testid="summary-exploited-open">' + exploitedOpen + '</div></div><div class="card"><h3>Risk</h3><div class="value risk" data-testid="summary-risk">' + riskScore + '</div></div></div><div class="filters"><label>Ecosystem:</label><select data-testid="exposures-ecosystem"><option value="all">All</option><option value="plain">Plain</option><option value="wren">Wren</option><option value="heron">Heron</option><option value="crane">Crane</option></select></div><div class="exposures" id="exposures-container" data-testid="exposures">' + exposuresHtml + '</div></body></html>';
-  
-  res.status(200).send(dashboardHtml);
-});
-
-// Not found handler
-app.use((req, res) => {
-  res.status(404).json(errorResponse('not_found', 'endpoint not found'));
-});
-
-// Error handler
-app.use((err, req, res, next) => {
-  console.error('Error:', err);
-  res.status(500).json(errorResponse('internal_error', 'internal server error'));
+  res.status(200).json({
+    summary: {
+      total_advisories: totalAdvisories,
+      exploited_advisories: exploitedAdvisories,
+      total_exposures: totalExposures,
+      exploited_exposures: exploitedExposures
+    },
+    deployments: deployments
+  });
 });
 
 // Start server
-const port = process.env.PORT || 8000;
-const server = app.listen(port, () => {
-  console.log('Server running on port ' + port);
+app.listen(8000, () => {
+  console.log('Exposure service running on port 8000');
 });
-
-module.exports = { app, server, loadState, saveState, state };
