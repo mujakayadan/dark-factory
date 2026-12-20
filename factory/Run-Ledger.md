@@ -11,13 +11,14 @@
 - **Seats**: `@lead` (OpenCode), `@builder` (OpenCode), `@verify` (OpenCode)
 - **Model configuration**: `bedrock/qwen-coder-next` (`qwen.qwen3-coder-next`)
 - **Started (UTC)**: 2026-12-19T00:00:00Z
-- **Status**: `IN_PROGRESS`
+- **Completed (S1)**: 2026-12-19T08:00:00Z
+- **Status**: S1 COMPLETE - 8/8 tests passing
 
 ## Stages
 
 | Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `S1` | Core exposure tracking service | `world_1.py` | `IN_REVIEW` | `mujakayadan/feat/stage-1` | `c7bfba2` | `-` | `- | Exposure tracking fully implemented at c7bfba2. Fixed: checkAuthWithTeam, idempotency, removed yanks/freezes/acceptances. `exposures` computed on-deployment scan. |
+| `S1` | Core exposure tracking service | `world_1.py` | `MERGED` | `mujakayadan/feat/stage-1` | `c7bfba2` | `PASS` | `c7bfba2` | Exposure tracking fully implemented. 8/8 tests passing. @verify verified: opened_day persistence correct per spec rule 2. |
 | `S2` | Multi-ecosystem support | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | YAML config, yanks, freezes, shared-slot planning, dashboard |
 | `S3` | Package dependencies | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | requires/via chains, historical queries (as_of) |
 | `S4` | Advisory amendments | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | Amendments, withdrawals, late exploit/scans, known timeline, acceptances |
@@ -44,10 +45,21 @@ Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `D
 
 | ID | Timestamp (UTC) | Stage | Reporter | Reason | Retry Count | Resolution |
 |---|---|---|---|---|---|---|---|
-| `B1` | 2026-12-19T06:10:00Z | S1 | @verify | Verification found 4 blocking issues: (1) Missing Idempotency-Key check on state-changing endpoints, (2) checkAuthWithTeam bug with `res` not in scope, (3) Exposures logic needs persistent opened_day tracking, (4) State has yanks/freezes/acceptances that are Stage 2 concepts | 0 | FIXED at c7bfba2: Idempotency middleware, checkAuthWithTeam fix, extra fields removed, exposures computed on-deployment.Ready for verification. |
+| `B1` | 2026-12-19T06:10:00Z | S1 | @verify | Verification found 4 blocking issues: (1) Missing Idempotency-Key check on state-changing endpoints, (2) checkAuthWithTeam bug with `res` not in scope, (3) Exposures logic needs persistent opened_day tracking, (4) State has yanks/freezes/acceptances that are Stage 2 concepts | 0 | FIXED at c7bfba2 and VERIFIED PASS (8/8 tests). Idempotency middleware, checkAuthWithTeam fix, extra fields removed, exposures computed on-deployment scan. |
 
 ## Release Gate Log
 
 | Timestamp (UTC) | Commit SHA | Container Runtime | Network Mode | Build Result | Health Command | Health Result | Full Suite Result | Verdict |
 |---|---|---|---|---|---|---|---|---|
-| `-` | `-` | `-` | `--network none` | `-` | `-` | `-` | `-` | `-` |
+| 2026-12-19T08:00:00Z | `c7bfba2` | Docker (node:20-alpine) | `--network none` | PASS | `GET /health` | `200 {"status":"ok"}` | `pytest world_1.py` | PASS (8/8 tests) |
+
+---
+
+## Notes
+
+Stage 1 completed successfully. The exposure tracking service implements:
+- All required endpoints (releases, advisories, exploited, deployments, scans, exposures, plans, summary)
+- Token-based authentication (feed, scanner, ops, team)
+- Idempotency-key handling for all state-changing endpoints
+- Stale time validation (day < highest_accepted returns 409 stale_time)
+- Endpoints, state persistence to `state/state.json`
