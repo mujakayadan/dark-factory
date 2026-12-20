@@ -1453,6 +1453,6 @@ app.get('/dashboard', (req, res) => {
 });
 
 // Start server
-app.listen(8000, () => {
-  console.log('Exposure service running on port 8000');
+app.listen(8080, () => {
+  console.log('Exposure service running on port 8080');
 });
