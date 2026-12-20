@@ -593,7 +593,7 @@ app.get('/advisories/:advisory_id', (req, res) => {
 
 // Deployments endpoints
 app.get('/deployments/:deployment_id', (req, res) => {
-  const authResult = checkAuthWithTeam(req, ['team', 'ops']);
+  const authResult = checkAuthWithTeam(req, res, ['team', 'ops']);
   if (authResult) return authResult;
   
   const deployment = state.deployments.find(d => d.deployment_id === req.params.deployment_id);
@@ -779,7 +779,7 @@ app.post('/deployments/:deployment_id/changes', (req, res) => {
 
 // Exposures endpoint
 app.get('/exposures', (req, res) => {
-  const authResult = checkAuthWithTeam(req, ['team', 'ops']);
+  const authResult = checkAuthWithTeam(req, res, ['team', 'ops']);
   if (authResult) return authResult;
   
   const allExposures = [];
@@ -1144,7 +1144,7 @@ function checkAuth(req, allowedCallers) {
   return 401;
 }
 
-function checkAuthWithTeam(req, allowedCallers) {
+function checkAuthWithTeam(req, res, allowedCallers) {
   const result = checkAuth(req, allowedCallers);
   if (result === 401) {
     return res.status(401).json(errorResponse('unauthenticated', 'invalid token'));
