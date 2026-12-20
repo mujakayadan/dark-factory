@@ -1429,10 +1429,10 @@ app.post('/plans', (req, res) => {
   
   console.log("PLAN INPUT: day=" + body.day + " slots=" + JSON.stringify(body.slots) + " upgrades=" + JSON.stringify(body.upgrades || []));
   
-  // Write to file for debugging
+  // Write to file for debugging - use relative path from /app
   const fs = require('fs');
   const path = require('path');
-  const logPath = '/app/plan.log';
+  const logPath = './plan.log';
   try {
     fs.appendFileSync(logPath, 
       'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n');
