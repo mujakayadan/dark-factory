@@ -1427,6 +1427,8 @@ app.post('/plans', (req, res) => {
   let totalSlots = 0;
   const ecosystemSlots = {};
   
+  console.log("PLAN INPUT: day=" + body.day + " slots=" + JSON.stringify(body.slots) + " upgrades=" + JSON.stringify(body.upgrades || []));
+  
   // Handle upgrades from request (Stage 2)
   for (const upgrade of body.upgrades || []) {
     const eco = upgrade.ecosystem || 'plain';
@@ -1444,6 +1446,7 @@ app.post('/plans', (req, res) => {
   const noExplicitUpgrades = (body.upgrades === undefined || body.upgrades === null || (Array.isArray(body.upgrades) && body.upgrades.length === 0));
   const hasSlots = (body.slots !== undefined && body.slots !== null && body.slots > 0);
   const autoPlanLog = JSON.stringify({day: body.day, slots: body.slots, hasSlots, noExplicitUpgrades});
+  console.log("PLAN CHECK: hasSlots=" + hasSlots + " noExplicitUpgrades=" + noExplicitUpgrades + " upgrades.length=" + upgrades.length);
   if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
     console.log("AUTOPLAN: day=" + body.day + " " + autoPlanLog);
     // Auto-plan: find deployments that can be upgraded to close advisories
@@ -1528,7 +1531,7 @@ app.post('/plans', (req, res) => {
   }
   
   const plan = { day: body.day, slots: body.slots, upgrades: upgrades };
-  console.log("PLAN RET: day=" + body.day + " slots=" + body.slots + " upgrades=" + upgrades.length);
+  console.log("PLAN RET: day=" + body.day + " slots=" + body.slots + " upgrades=" + upgrades.length + " " + JSON.stringify(upgrades));
   state.plans.push(plan);
   
   // Update highest day
