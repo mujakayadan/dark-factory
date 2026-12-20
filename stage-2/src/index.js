@@ -1443,7 +1443,9 @@ app.post('/plans', (req, res) => {
   // Stage 1: if no upgrades but slots specified, auto-plan upgrades to close advisories
   const noExplicitUpgrades = (body.upgrades === undefined || body.upgrades === null || (Array.isArray(body.upgrades) && body.upgrades.length === 0));
   const hasSlots = (body.slots !== undefined && body.slots !== null && body.slots > 0);
+  const autoPlanLog = JSON.stringify({day: body.day, slots: body.slots, hasSlots, noExplicitUpgrades});
   if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
+    console.log("AUTOPLAN: day=" + body.day + " " + autoPlanLog);
     // Auto-plan: find deployments that can be upgraded to close advisories
     const deploymentDone = {};
     
@@ -1526,6 +1528,7 @@ app.post('/plans', (req, res) => {
   }
   
   const plan = { day: body.day, slots: body.slots, upgrades: upgrades };
+  console.log("PLAN RET: day=" + body.day + " slots=" + body.slots + " upgrades=" + upgrades.length);
   state.plans.push(plan);
   
   // Update highest day
