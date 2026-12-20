@@ -1441,9 +1441,10 @@ app.post('/plans', (req, res) => {
   }
   
   // Stage 1: if no upgrades but slots specified, auto-plan upgrades to close advisories
-  const noExplicitUpgrades = (body.upgrades === undefined || body.upgrades === null || (body.upgrades && body.upgrades.length === 0));
-  console.log(`DEBUG /plans: body.slots=${body.slots}, body.upgrades=${JSON.stringify(body.upgrades)}, noExplicitUpgrades=${noExplicitUpgrades}, upgrades.length=${upgrades.length}`);
-  if (body.slots && noExplicitUpgrades && upgrades.length === 0) {
+  const noExplicitUpgrades = (body.upgrades === undefined || body.upgrades === null || (Array.isArray(body.upgrades) && body.upgrades.length === 0));
+  const hasSlots = (body.slots !== undefined && body.slots !== null && body.slots > 0);
+  console.log(`DEBUG /plans: body=${JSON.stringify(body)}, noExplicitUpgrades=${noExplicitUpgrades}, hasSlots=${hasSlots}, upgrades.length=${upgrades.length}`);
+  if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
     console.log("DEBUG: Auto-plan is executing");
     // Auto-plan: find deployments that can be upgraded to close advisories
     const deploymentDone = {};
