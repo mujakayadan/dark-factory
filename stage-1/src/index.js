@@ -1185,13 +1185,13 @@ function updateExposuresForAdvisory(advisory) {
             e.package === pkgVer.package
           );
           if (!existing) {
-            // New exposure - open on the advisory's published day (day field in advisory)
+            // New exposure - open on the advisory's published day
             state.exposures.push({
               deployment_id: deployment.deployment_id,
               advisory_id: advisory.advisory_id,
               package: pkgVer.package,
               version: pkgVer.version,
-              opened_day: advisory.day
+              opened_day: advisory.published_day
             });
           }
         }
@@ -1244,8 +1244,8 @@ function updateExposuresForScan(deploymentId, day, packages) {
           );
           if (!existing) {
             // opened_day is the earliest day when rule 2 started to hold
-            // Use min of scan day and advisory day (published day)
-            const openedDay = Math.min(day, advisory.day);
+            // Use min of scan day and advisory published_day
+            const openedDay = Math.min(day, advisory.published_day);
             state.exposures.push({
               deployment_id: deploymentId,
               advisory_id: advisory.advisory_id,
@@ -1284,10 +1284,10 @@ function recalculateExposures() {
             );
             if (!existing) {
               // Find the earliest day when this exposure started
-              // Use max of scan day and advisory day (published day)
+              // Use max of scan day and advisory published_day
               let openedDay = lastScan.day;
-              if (advisory.day > lastScan.day) {
-                openedDay = advisory.day;
+              if (advisory.published_day > lastScan.day) {
+                openedDay = advisory.published_day;
               }
               
               state.exposures.push({
