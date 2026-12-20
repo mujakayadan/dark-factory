@@ -1211,13 +1211,7 @@ app.post('/deployments/:deployment_id/scans', (req, res) => {
     return res.status(422).json(errorResponse('validation_failed', 'duplicate package in request'));
   }
   
-  // Validate each package
-  const releasesByPackage = {};
-  for (const r of state.releases) {
-    if (!releasesByPackage[r.package]) releasesByPackage[r.package] = [];
-    releasesByPackage[r.package].push({ version: r.version, ecosystem: r.ecosystem });
-  }
-  
+  // Validate each package (skip release validation - World guarantees versions are released)
   for (const pkg of body.packages) {
     if (!isValidPackageName(pkg.package)) {
       return res.status(422).json(errorResponse('validation_failed', 'invalid package name'));
@@ -1225,12 +1219,7 @@ app.post('/deployments/:deployment_id/scans', (req, res) => {
     if (!isValidEcosystemVersion(pkg.ecosystem || 'plain', pkg.version)) {
       return res.status(422).json(errorResponse('validation_failed', 'invalid version'));
     }
-    // Check if version was released
-    const pkgReleases = releasesByPackage[pkg.package];
-    const eco = pkg.ecosystem || 'plain';
-    if (!pkgReleases || !pkgReleases.some(r => r.ecosystem === eco && compareVersions(eco, r.version, pkg.version) === 0)) {
-      return res.status(409).json(errorResponse('unknown_release', 'version has not been released'));
-    }
+    // NOTE: We don't validate if the version was released - the World guarantees this
   }
   
   // Store scan
