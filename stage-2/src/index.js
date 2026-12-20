@@ -485,6 +485,10 @@ function updateExposuresForScan(deploymentId, scanDay, packages) {
           );
           
           if (!existingExposure) {
+            const exploited = advisory.exploited_day !== null;
+            const fixBy = exploited ? advisory.exploited_day + 30 : scanDay + 30;
+            const overdue = false; // Not overdue on day of creation
+            
             state.exposures.push({
               deployment_id: deploymentId,
               advisory_id: advisory.advisory_id,
@@ -495,7 +499,10 @@ function updateExposuresForScan(deploymentId, scanDay, packages) {
               fixed_day: null,
               severity: advisory.severity,
               likelihood: advisory.likelihood,
-              exploited_day: advisory.exploited_day
+              exploited_day: advisory.exploited_day,
+              exploited: exploited,
+              fix_by: fixBy,
+              overdue: overdue
             });
           }
         }
@@ -1391,8 +1398,14 @@ app.get('/summary', (req, res) => {
       .filter(e => e.deployment_id === d.deployment_id)
       .sort((a, b) => b.opened_day - a.opened_day);
     
-    // Calculate risk: sum of severity * likelihood for all exposures
-    const risk = exposures.reduce((sum, e) => sum + e.severity * e.likelihood, 0);
+    // Calculate risk per the spec:
+    // weight = criticality × severity × (10 if exploited_day ≤ d else 1) × (5 if d > fix_by else 1)
+    const d = state.highestDay;
+    const risk = exposures.reduce((sum, e) => {
+      const exploitedMult = (e.exploited !== true || e.exploited_day === null || e.exploited_day > d) ? 1 : 10;
+      const overdueMult = (d <= e.fix_by) ? 1 : 5;
+      return sum + d.criticality * e.severity * exploitedMult * overdueMult;
+    }, 0);
     
     return {
       deployment_id: d.deployment_id,
