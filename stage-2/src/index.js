@@ -1449,24 +1449,50 @@ app.post('/plans', (req, res) => {
   // Write to file for debugging - try both /app and /tmp
   const fs = require('fs');
   const path = require('path');
-  const logPath = '/app/plan.log';
-  const logPath2 = '/tmp/plan.log';
-  const logMsg = 'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n';
+  const logDir = '/app/logs';
+  const logPath = path.join(logDir, 'auto-plan.log');
+  const logPath2 = '/tmp/logs/auto-plan.log';
+  
+  // Create log directory
   try {
-    const dir = '/app';
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(logDir)) {
+      fs.mkdirSync(logDir, { recursive: true });
     }
+  } catch (e) {
+    try {
+      const dir2 = '/tmp/logs';
+      if (!fs.existsSync(dir2)) {
+        fs.mkdirSync(dir2, { recursive: true });
+      }
+    } catch (e2) {
+      // Silently fail
+    }
+  }
+  
+  let logMsg = 'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n';
+  logMsg += 'AUTOPLAN: day=' + body.day + ' state.highestDay=' + state.highestDay;
+  logMsg += ' deployments=' + state.deployments.length;
+  logMsg += ' scans=' + state.scans.length;
+  logMsg += ' advisories=' + state.advisories.length + '\\n';
+  
+  for (let i = 0; i < state.scans.length; i++) {
+    logMsg += 'AUTOPLAN: scan#' + i + ' ' + JSON.stringify(state.scans[i]) + '\\n';
+  }
+  
+  logMsg += 'AUTOPLAN: deploymentVersions=' + JSON.stringify(deploymentVersions) + '\\n';
+  
+  if (deploymentVersions["d3"]) {
+    logMsg += 'AUTOPLAN: d3 versions=' + JSON.stringify(deploymentVersions["d3"]) + '\\n';
+    if (deploymentVersions["d3"]["wren/libz"]) {
+      logMsg += 'AUTOPLAN: d3 wren/libz=' + JSON.stringify(deploymentVersions["d3"]["wren/libz"]) + '\\n';
+    }
+  }
+  
+  try {
     fs.writeFileSync(logPath, logMsg, { flag: 'a' });
     console.log('Wrote to ' + logPath);
   } catch (e) {
     try {
-      console.error('Failed to write to /app: ' + e.message);
-      // Try /tmp
-      const dir2 = '/tmp';
-      if (!fs.existsSync(dir2)) {
-        fs.mkdirSync(dir2, { recursive: true });
-      }
       fs.writeFileSync(logPath2, logMsg, { flag: 'a' });
       console.log('Wrote to ' + logPath2);
     } catch (e2) {
