@@ -5,6 +5,17 @@ const fs = require('fs');
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 
+// BANDS for fix-by calculation (same as World)
+const BANDS = [[90, 7], [70, 30], [40, 90], [0, 180]];  // severity floor, days to fix
+
+// Helper: calculate fix_by based on severity and opened_day
+function calculateFixBy(severity, openedDay) {
+  for (const [floor, days] of BANDS) {
+    if (severity >= floor) return openedDay + days;
+  }
+  return openedDay + 180;  // fallback
+}
+
 // State storage
 const stateDir = path.join(__dirname, '..', 'state');
 const stateFile = path.join(stateDir, 'state.json');
@@ -427,7 +438,7 @@ function updateExposuresForAdvisory(advisory) {
           
           if (!existingExposure) {
             const exploited = advisory.exploited_day !== null;
-            const fixBy = exploited ? advisory.exploited_day + 30 : advisory.published_day + 30;
+            const fixBy = calculateFixBy(advisory.severity, advisory.published_day);
             const overdue = false; // Not overdue on day of creation
             
             state.exposures.push({
@@ -493,7 +504,7 @@ function updateExposuresForScan(deploymentId, scanDay, packages) {
           
           if (!existingExposure) {
             const exploited = advisory.exploited_day !== null;
-            const fixBy = exploited ? advisory.exploited_day + 30 : scanDay + 30;
+            const fixBy = calculateFixBy(advisory.severity, scanDay);
             const overdue = false; // Not overdue on day of creation
             
             state.exposures.push({
