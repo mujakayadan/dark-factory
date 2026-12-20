@@ -1399,11 +1399,11 @@ app.get('/summary', (req, res) => {
       .sort((a, b) => b.opened_day - a.opened_day);
     
     // Calculate risk per the spec:
-    // weight = criticality × severity × (10 if exploited_day ≤ d else 1) × (5 if d > fix_by else 1)
-    const d = state.highestDay;
+    // weight = criticality × severity × (10 if exploited_day ≤ day else 1) × (5 if day > fix_by else 1)
+    const day = state.highestDay;
     const risk = exposures.reduce((sum, e) => {
-      const exploitedMult = (e.exploited !== true || e.exploited_day === null || e.exploited_day > d) ? 1 : 10;
-      const overdueMult = (d <= e.fix_by) ? 1 : 5;
+      const exploitedMult = (e.exploited !== true || e.exploited_day === null || e.exploited_day > day) ? 1 : 10;
+      const overdueMult = (day <= e.fix_by) ? 1 : 5;
       return sum + d.criticality * e.severity * exploitedMult * overdueMult;
     }, 0);
     
