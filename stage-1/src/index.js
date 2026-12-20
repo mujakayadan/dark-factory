@@ -872,10 +872,24 @@ app.get('/exposures', (req, res) => {
   });
 });
 
-// Plans endpoint
+// Plans endpoint - requires Idempotency-Key header for idempotency (spec §12)
 app.post('/plans', (req, res) => {
   const authResult = checkAuth(req, ['ops']);
   if (authResult) return authResult;
+  
+  const idempotencyKey = req.headers['idempotency-key'];
+  if (!idempotencyKey || typeof idempotencyKey !== 'string') {
+    return res.status(400).json(errorResponse('missing_idempotency_key', 'Idempotency-Key header required'));
+  }
+  
+  // Check for duplicate idempotency key
+  const callerToken = req.headers.authorization?.substring(7);
+  const idempotencyKeyRef = callerToken ? `${callerToken}:${idempotencyKey}` : idempotencyKey;
+  
+  if (state.idempotency[idempotencyKeyRef]) {
+    // Return the cached response for idempotent retries
+    return res.status(state.idempotency[idempotencyKeyRef].status).json(state.idempotency[idempotencyKeyRef].response);
+  }
   
   const body = req.body;
   if (!body || typeof body !== 'object') {
@@ -993,6 +1007,17 @@ app.post('/plans', (req, res) => {
   
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
+  saveState(state);
+  
+  // Cache idempotency response
+  const callerToken = req.headers.authorization?.substring(7);
+  const idempotencyKeyRef = callerToken ? `${callerToken}:${idempotencyKey}` : idempotencyKey;
+  state.idempotency[idempotencyKeyRef] = {
+    path: req.path,
+    body: body,
+    status: 201,
+    response: { plan: plan }
+  };
   saveState(state);
   
   res.status(201).json({ plan: plan });
