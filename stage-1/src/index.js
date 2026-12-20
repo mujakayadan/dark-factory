@@ -1268,29 +1268,31 @@ function recalculateExposures() {
   for (const deployment of state.deployments) {
     const deploymentScans = state.scans
       .filter(s => s.deployment_id === deployment.deployment_id)
-      .sort((a, b) => b.day - a.day || b.seq - a.seq);
+      .sort((a, b) => a.day - b.day || a.seq - b.seq);  // Sort ascending for earliest first
     
-    const lastScan = deploymentScans[0];
-    if (!lastScan) continue;
+    if (deploymentScans.length === 0) continue;
+    
+    const earliestScan = deploymentScans[0];
     
     for (const advisory of state.advisories) {
-      for (const pkgVer of lastScan.packages) {
+      for (const pkgVer of earliestScan.packages) {
         if (pkgVer.package === advisory.package) {
           if (isExposed(pkgVer.version, advisory.ranges)) {
+            // Find the earliest day when this exposure started
+            // opened_day is when rule 2 started to hold:
+            // - earliest scan day (when version was first introduced)
+            // - or advisory published_day (if later)
+            let openedDay = earliestScan.day;
+            if (advisory.published_day > earliestScan.day) {
+              openedDay = advisory.published_day;
+            }
+            
             const existing = state.exposures.find(e => 
               e.deployment_id === deployment.deployment_id &&
               e.advisory_id === advisory.advisory_id &&
               e.package === pkgVer.package
             );
             if (!existing) {
-              // Find the earliest day when this exposure started
-              // Use max: if scan was before advisory, opened on advisory day;
-              // if scan was after, opened on scan day
-              let openedDay = lastScan.day;
-              if (advisory.published_day > lastScan.day) {
-                openedDay = advisory.published_day;
-              }
-              
               state.exposures.push({
                 deployment_id: deployment.deployment_id,
                 advisory_id: advisory.advisory_id,
