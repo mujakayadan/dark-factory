@@ -1520,8 +1520,9 @@ app.post('/plans', (req, res) => {
     console.log("AUTOPLAN: yanks=" + (state.yanks ? state.yanks.length : 0));
     console.log("AUTOPLAN: freezes=" + (state.freezes ? state.freezes.length : 0));
     
-    if (state.scans.length > 0) {
-      console.log("AUTOPLAN: last scan=" + JSON.stringify(state.scans[state.scans.length - 1]));
+    // Log all scans
+    for (let i = 0; i < state.scans.length; i++) {
+      console.log("AUTOPLAN: scan#" + i + " " + JSON.stringify(state.scans[i]));
     }
     
     // Auto-plan: Find deployments that can be upgraded to close advisories
@@ -1543,6 +1544,14 @@ app.post('/plans', (req, res) => {
       }
     }
     console.log("AUTOPLAN: deploymentVersions=" + JSON.stringify(deploymentVersions));
+    
+    // Check if d3 exists in deploymentVersions
+    if (deploymentVersions["d3"]) {
+      console.log("AUTOPLAN: d3 versions=" + JSON.stringify(deploymentVersions["d3"]));
+      if (deploymentVersions["d3"]["wren/libz"]) {
+        console.log("AUTOPLAN: d3 wren/libz=" + JSON.stringify(deploymentVersions["d3"]["wren/libz"]));
+      }
+    }
     
     // For each advisory, find deployments that run the exposed version
     for (const advisory of state.advisories) {
