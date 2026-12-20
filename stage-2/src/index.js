@@ -1205,6 +1205,12 @@ app.get('/deployments/:deployment_id', (req, res) => {
   
   const lastScan = deploymentScans[0];
   const packages = lastScan ? lastScan.packages : [];
+  // Sort packages alphabetically by ecosystem/package for consistent ordering
+  packages.sort((a, b) => {
+    const keyA = (a.ecosystem || 'plain') + '/' + a.package;
+    const keyB = (b.ecosystem || 'plain') + '/' + b.package;
+    return keyA.localeCompare(keyB);
+  });
   
   res.status(200).json({
     deployment: {
