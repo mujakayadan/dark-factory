@@ -1465,10 +1465,8 @@ app.post('/plans', (req, res) => {
     
     // For each advisory, find deployments that run the exposed version
     for (const advisory of state.advisories) {
-      if (totalSlots >= body.slots) break;
       
       for (const dep of state.deployments) {
-        if (totalSlots >= body.slots) break;
         const deploymentId = dep.deployment_id;
         
         // Skip if deployment is frozen on this day
