@@ -290,6 +290,7 @@ app.post('/_test/reset', (req, res) => {
     advisories: [],
     scans: [],
     plans: [],
+    exposures: [],
     idempotency: {}
   };
   
