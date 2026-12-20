@@ -1475,6 +1475,12 @@ app.post('/plans', (req, res) => {
           continue;
         }
         
+        // Skip if deployment is outside its windows on this day
+        const dayOfWeek = body.day % 7;
+        if (!dep.windows || !dep.windows.includes(dayOfWeek)) {
+          continue;
+        }
+        
         // Skip if already upgraded
         if (deploymentDone[deploymentId]) continue;
         
