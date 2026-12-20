@@ -107,7 +107,7 @@ function _wrenOrder(v) {
   const [, major, minor, patch, prerelease] = match;
   const core = [parseInt(major), parseInt(minor), patch ? parseInt(patch) : 0];
   if (!prerelease) {
-    return [core, 1, []];
+    return [core, 0, []]; // No prerelease (stable) = flag 0 (higher priority)
   }
   const ids = [];
   for (const id of prerelease.split('.')) {
@@ -117,7 +117,7 @@ function _wrenOrder(v) {
       ids.push([0, id]);
     }
   }
-  return [core, 0, ids];
+  return [core, 1, ids]; // Has prerelease = flag 1 (lower priority)
 }
 
 function compareWrenVersions(a, b) {
