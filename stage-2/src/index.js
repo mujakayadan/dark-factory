@@ -1432,10 +1432,9 @@ app.post('/plans', (req, res) => {
   // Write to file for debugging
   const fs = require('fs');
   const path = require('path');
-  const logDir = '/tmp/verify-logs';
+  const logPath = '/app/plan.log';
   try {
-    if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
-    fs.appendFileSync(path.join(logDir, 'plan.log'), 
+    fs.appendFileSync(logPath, 
       'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n');
   } catch (e) {
     console.error('Failed to write log: ' + e.message);
@@ -1462,10 +1461,10 @@ app.post('/plans', (req, res) => {
   
   // Log to file
   try {
-    fs.appendFileSync(path.join(logDir, 'plan.log'), 
+    fs.appendFileSync(logPath, 
       'PLAN CHECK: hasSlots=' + hasSlots + ' noExplicitUpgrades=' + noExplicitUpgrades + ' upgrades.length=' + upgrades.length + '\\n');
     if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
-      fs.appendFileSync(path.join(logDir, 'plan.log'), 
+      fs.appendFileSync(logPath, 
         'AUTOPLAN: day=' + body.day + ' ' + autoPlanLog + '\\n');
     }
   } catch (e) {
@@ -1560,7 +1559,7 @@ app.post('/plans', (req, res) => {
   
   // Log to file
   try {
-    fs.appendFileSync(path.join(logDir, 'plan.log'), 
+    fs.appendFileSync(logPath, 
       'PLAN RET: day=' + body.day + ' slots=' + body.slots + ' upgrades=' + upgrades.length + ' ' + JSON.stringify(upgrades) + '\\n');
   } catch (e) {
     console.error('Failed to write log: ' + e.message);
