@@ -29,6 +29,7 @@ function loadState() {
     advisories: [], // { advisory_id, package, ranges, severity, likelihood, published_day, exploited_day }
     scans: [], // { deployment_id, day, seq, packages }
     plans: [], // { day, slots, upgrades }
+    exposures: [], // { deployment_id, advisory_id, package, version, opened_day }
     idempotency: {} // { callerToken: { key: { path, body, status, response } } }
   };
 }
@@ -692,7 +693,7 @@ app.post('/deployments/:deployment_id/scans', (req, res) => {
   });
   
   // Update exposures
-  updateExposuresForDeployment(req.params.deployment_id, body.day, body.packages);
+  updateExposuresForScan(req.params.deployment_id, body.day, body.packages);
   
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
@@ -783,43 +784,57 @@ app.get('/exposures', (req, res) => {
   const allExposures = [];
   const currentTime = state.highestDay;
   
-  for (const deployment of state.deployments) {
+  // Use persisted exposures that are still open
+  for (const exposure of state.exposures) {
+    // Check if the exposure is still active (deployment runs exposed version)
+    const deployment = state.deployments.find(d => d.deployment_id === exposure.deployment_id);
+    if (!deployment) continue;
+    
     // Filter for team if not ops
     if (req.teamId && deployment.team_id !== req.teamId) {
       continue;
     }
     
-    // Get packages this deployment runs (from latest scan)
+    // Check if exposure is still open
+    const advisory = state.advisories.find(a => a.advisory_id === exposure.advisory_id);
+    if (!advisory) continue;
+    
+    // Get deployment's latest scan
     const deploymentScans = state.scans
-      .filter(s => s.deployment_id === deployment.deployment_id)
+      .filter(s => s.deployment_id === exposure.deployment_id)
       .sort((a, b) => b.day - a.day || b.seq - a.seq);
     
     const lastScan = deploymentScans[0];
-    const runningPackages = lastScan ? lastScan.packages : [];
+    if (!lastScan) continue;
     
-    // Check each advisory
-    for (const advisory of state.advisories) {
-      for (const pkgVer of runningPackages) {
-        if (pkgVer.package === advisory.package) {
-          if (isExposed(pkgVer.version, advisory.ranges)) {
-            const fixBy = getFixByDay(currentTime, advisory.severity);
-            const exploited = advisory.exploited_day !== null;
-            const overdue = currentTime > fixBy;
-            
-            allExposures.push({
-              deployment_id: deployment.deployment_id,
-              advisory_id: advisory.advisory_id,
-              package: pkgVer.package,
-              version: pkgVer.version,
-              opened_day: currentTime, // Simplified: opened when currently exposed
-              fix_by: fixBy,
-              exploited: exploited,
-              overdue: overdue
-            });
-          }
+    // Check if deployment still runs the exposed version
+    let stillExposed = false;
+    for (const pkgVer of lastScan.packages) {
+      if (pkgVer.package === exposure.package && pkgVer.version === exposure.version) {
+        if (isExposed(pkgVer.version, advisory.ranges)) {
+          stillExposed = true;
+          break;
         }
       }
     }
+    
+    if (!stillExposed) continue;
+    
+    // Exposure is still active - compute fields
+    const fixBy = getFixByDay(exposure.opened_day, advisory.severity);
+    const exploited = advisory.exploited_day !== null;
+    const overdue = currentTime > fixBy;
+    
+    allExposures.push({
+      deployment_id: exposure.deployment_id,
+      advisory_id: exposure.advisory_id,
+      package: exposure.package,
+      version: exposure.version,
+      opened_day: exposure.opened_day,
+      fix_by: fixBy,
+      exploited: exploited,
+      overdue: overdue
+    });
   }
   
   // Sort by deployment_id, then advisory_id
@@ -992,35 +1007,49 @@ app.get('/summary', (req, res) => {
   let exploitedOpen = 0;
   let totalRisk = 0;
   
-  for (const deployment of state.deployments) {
+  const currentTime = state.highestDay;
+  
+  // Use persisted exposures
+  for (const exposure of state.exposures) {
+    const deployment = state.deployments.find(d => d.deployment_id === exposure.deployment_id);
+    if (!deployment) continue;
+    
+    const advisory = state.advisories.find(a => a.advisory_id === exposure.advisory_id);
+    if (!advisory) continue;
+    
+    // Verify exposure is still active
     const deploymentScans = state.scans
-      .filter(s => s.deployment_id === deployment.deployment_id)
+      .filter(s => s.deployment_id === exposure.deployment_id)
       .sort((a, b) => b.day - a.day || b.seq - a.seq);
     
     const lastScan = deploymentScans[0];
-    const runningPackages = lastScan ? lastScan.packages : [];
+    if (!lastScan) continue;
     
-    for (const advisory of state.advisories) {
-      for (const pkgVer of runningPackages) {
-        if (pkgVer.package === advisory.package) {
-          if (isExposed(pkgVer.version, advisory.ranges)) {
-            openExposures++;
-            
-            const fixBy = getFixByDay(state.highestDay, advisory.severity);
-            if (state.highestDay > fixBy) overdue++;
-            
-            if (advisory.exploited_day !== null) exploitedOpen++;
-            
-            // Calculate weight
-            let weight = deployment.criticality * advisory.severity;
-            if (advisory.exploited_day !== null) weight *= 10;
-            if (state.highestDay > fixBy) weight *= 5;
-            
-            totalRisk += weight;
-          }
+    // Check if deployment still runs the exposed version
+    let stillExposed = false;
+    for (const pkgVer of lastScan.packages) {
+      if (pkgVer.package === exposure.package && pkgVer.version === exposure.version) {
+        if (isExposed(pkgVer.version, advisory.ranges)) {
+          stillExposed = true;
+          break;
         }
       }
     }
+    
+    if (!stillExposed) continue;
+    
+    openExposures++;
+    
+    if (currentTime > exposure.fix_by) overdue++;
+    
+    if (advisory.exploited_day !== null) exploitedOpen++;
+    
+    // Calculate weight
+    let weight = deployment.criticality * advisory.severity;
+    if (advisory.exploited_day !== null) weight *= 10;
+    if (currentTime > exposure.fix_by) weight *= 5;
+    
+    totalRisk += weight;
   }
   
   res.status(200).json({
@@ -1105,15 +1134,173 @@ function updateExposuresForDeployment(deploymentId, day, packages) {
   // when needed in GET /exposures
 }
 
+// Helper to check if a deployment is exposed to an advisory at current day
+function getExposureIfOpen(deployment, advisory, currentDay) {
+  // Get the deployment's latest scan
+  const deploymentScans = state.scans
+    .filter(s => s.deployment_id === deployment.deployment_id)
+    .sort((a, b) => b.day - a.day || b.seq - a.seq);
+  
+  const lastScan = deploymentScans[0];
+  if (!lastScan) return null;
+  
+  // Check each package the deployment runs
+  for (const pkgVer of lastScan.packages) {
+    if (pkgVer.package === advisory.package) {
+      if (isExposed(pkgVer.version, advisory.ranges)) {
+        return {
+          deployment_id: deployment.deployment_id,
+          advisory_id: advisory.advisory_id,
+          package: pkgVer.package,
+          version: pkgVer.version,
+          opened_day: currentDay
+        };
+      }
+    }
+  }
+  return null;
+}
+
 // Helper to update exposures when advisory is created
 function updateExposuresForAdvisory(advisory) {
-  // This would update the exposures state - for simplicity, we'll recalculate
-  // when needed in GET /exposures
+  // Check each deployment to see if it's now exposed
+  for (const deployment of state.deployments) {
+    // Get the deployment's latest scan
+    const deploymentScans = state.scans
+      .filter(s => s.deployment_id === deployment.deployment_id)
+      .sort((a, b) => b.day - a.day || b.seq - a.seq);
+    
+    const lastScan = deploymentScans[0];
+    if (!lastScan) continue;
+    
+    // Check each package the deployment runs
+    for (const pkgVer of lastScan.packages) {
+      if (pkgVer.package === advisory.package) {
+        if (isExposed(pkgVer.version, advisory.ranges)) {
+          // Check if this exposure already exists
+          const existing = state.exposures.find(e => 
+            e.deployment_id === deployment.deployment_id &&
+            e.advisory_id === advisory.advisory_id &&
+            e.package === pkgVer.package
+          );
+          if (!existing) {
+            // New exposure - open on current day (the advisory's published_day)
+            state.exposures.push({
+              deployment_id: deployment.deployment_id,
+              advisory_id: advisory.advisory_id,
+              package: pkgVer.package,
+              version: pkgVer.version,
+              opened_day: advisory.published_day
+            });
+          }
+        }
+      }
+    }
+  }
+}
+
+// Helper to update exposures when scan is reported
+function updateExposuresForScan(deploymentId, day, packages) {
+  // First, close any exposures that are no longer active
+  const exposuresToKeep = [];
+  for (const exposure of state.exposures) {
+    if (exposure.deployment_id !== deploymentId) {
+      exposuresToKeep.push(exposure);
+      continue;
+    }
+    
+    // Check if this exposure is still open
+    let stillExposed = false;
+    for (const advisory of state.advisories) {
+      if (advisory.advisory_id === exposure.advisory_id) {
+        for (const pkg of packages) {
+          if (pkg.package === exposure.package && pkg.version === exposure.version) {
+            if (isExposed(pkg.version, advisory.ranges)) {
+              stillExposed = true;
+              break;
+            }
+          }
+        }
+        if (stillExposed) break;
+      }
+    }
+    
+    if (stillExposed) {
+      exposuresToKeep.push(exposure);
+    }
+  }
+  state.exposures = exposuresToKeep;
+  
+  // Then, open any new exposures from this scan
+  for (const advisory of state.advisories) {
+    for (const pkgVer of packages) {
+      if (pkgVer.package === advisory.package) {
+        if (isExposed(pkgVer.version, advisory.ranges)) {
+          const existing = state.exposures.find(e => 
+            e.deployment_id === deploymentId &&
+            e.advisory_id === advisory.advisory_id &&
+            e.package === pkgVer.package
+          );
+          if (!existing) {
+            // opened_day is the later of scan day or advisory published day
+            const openedDay = Math.max(day, advisory.published_day);
+            state.exposures.push({
+              deployment_id: deploymentId,
+              advisory_id: advisory.advisory_id,
+              package: pkgVer.package,
+              version: pkgVer.version,
+              opened_day: openedDay
+            });
+          }
+        }
+      }
+    }
+  }
 }
 
 // Helper to recalculate all exposures
 function recalculateExposures() {
-  // This would recalculate the exposures state
+  state.exposures = [];
+  
+  // For each deployment, check against each advisory
+  for (const deployment of state.deployments) {
+    const deploymentScans = state.scans
+      .filter(s => s.deployment_id === deployment.deployment_id)
+      .sort((a, b) => b.day - a.day || b.seq - a.seq);
+    
+    const lastScan = deploymentScans[0];
+    if (!lastScan) continue;
+    
+    for (const advisory of state.advisories) {
+      for (const pkgVer of lastScan.packages) {
+        if (pkgVer.package === advisory.package) {
+          if (isExposed(pkgVer.version, advisory.ranges)) {
+            const existing = state.exposures.find(e => 
+              e.deployment_id === deployment.deployment_id &&
+              e.advisory_id === advisory.advisory_id &&
+              e.package === pkgVer.package
+            );
+            if (!existing) {
+              // Find the earliest day when this exposure started
+              // It could be from scan day or advisory published_day, whichever is later
+              let openedDay = lastScan.day;
+              if (advisory.published_day > lastScan.day) {
+                openedDay = advisory.published_day;
+              }
+              
+              state.exposures.push({
+                deployment_id: deployment.deployment_id,
+                advisory_id: advisory.advisory_id,
+                package: pkgVer.package,
+                version: pkgVer.version,
+                opened_day: openedDay
+              });
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 // Error handling middleware
