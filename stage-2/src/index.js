@@ -1188,7 +1188,7 @@ app.get('/deployments/:deployment_id', (req, res) => {
       team_id: deployment.team_id,
       criticality: deployment.criticality,
       windows: deployment.windows,
-      packages: packages.map(p => ({ package: p.package, version: p.version })),
+      packages: packages.map(p => ({ ecosystem: p.ecosystem, package: p.package, version: p.version })),
       last_scan_day: lastScan ? lastScan.day : null
     }
   });
@@ -1691,18 +1691,39 @@ app.post('/plans', (req, res) => {
           if (advisory.ranges && advisory.ranges[0] && advisory.ranges[0].fixed) {
             const fixedVersion = advisory.ranges[0].fixed;
             
-            // Check if fixed version is yanked
-            const isYanked = state.yanks && state.yanks.some(y => 
-              y.ecosystem === eco && y.package === pkg && y.version === fixedVersion
-            );
-            if (isYanked) {
-              console.log("AUTOPLAN: skip yanked version");
+            // Find all releases for this eco+pkg that are >= fixed and not yanked
+            // Sort by version (descending), pick the highest
+            const availableVersions = state.releases
+              .filter(r => r.ecosystem === eco && r.package === pkg)
+              .map(r => r.version)
+              .filter(v => {
+                try {
+                  // Version must be >= fixed
+                  const cmp = compareVersions(eco, v, fixedVersion);
+                  if (cmp < 0) return false;
+                } catch (e) {
+                  return false;
+                }
+                
+                // Version must not be yanked
+                const isYanked = state.yanks && state.yanks.some(y => 
+                  y.ecosystem === eco && y.package === pkg && y.version === v
+                );
+                return !isYanked;
+              });
+            
+            if (availableVersions.length === 0) {
+              console.log("AUTOPLAN: no available versions for " + eco + "/" + pkg);
               continue;
             }
             
+            // Sort descending and pick the highest
+            availableVersions.sort((a, b) => compareVersions(eco, b, a));
+            const upgradeVersion = availableVersions[0];
+            
             try {
-              const cmp = compareVersions(eco, depVersion, fixedVersion);
-              console.log("AUTOPLAN: compare " + eco + " " + depVersion + " vs " + fixedVersion + " = " + cmp);
+              const cmp = compareVersions(eco, depVersion, upgradeVersion);
+              console.log("AUTOPLAN: compare " + eco + " " + depVersion + " vs " + upgradeVersion + " = " + cmp);
               if (cmp >= 0) {
                 console.log("AUTOPLAN: skip - already at or newer");
                 continue;
@@ -1713,13 +1734,13 @@ app.post('/plans', (req, res) => {
             }
             
             // Add upgrade - share slot if same eco+version
-            const key = eco + ':' + fixedVersion;
+            const key = eco + ':' + upgradeVersion;
             if (!ecosystemSlots[key]) {
               ecosystemSlots[key] = true;
               totalSlots += 1;
             }
-            upgrades.push({ deployment_id: deploymentId, ecosystem: eco, package: pkg, version: fixedVersion });
-            console.log("AUTOPLAN: adding upgrade for " + deploymentId + ": " + eco + "/" + pkg + "@" + fixedVersion);
+            upgrades.push({ deployment_id: deploymentId, ecosystem: eco, package: pkg, version: upgradeVersion });
+            console.log("AUTOPLAN: adding upgrade for " + deploymentId + ": " + eco + "/" + pkg + "@" + upgradeVersion);
             deploymentDone[deploymentId] = true;
           } else {
             console.log("AUTOPLAN: no fixed version in advisory range");
