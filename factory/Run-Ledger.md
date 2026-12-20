@@ -17,7 +17,7 @@
 
 | Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `S1` | Core exposure tracking service | `world_1.py` | `IN_REVIEW` | `mujakayadan/feat/stage-1` | `e3aff01` | `-` | `-` | Initial service with releases, advisories, exploits, scans, exposures, plans, idempotency, stale_time |
+| `S1` | Core exposure tracking service | `world_1.py` | `IN_REVIEW` | `mujakayadan/feat/stage-1` | `e3aff01` | `-` | `- | Initial service with releases, advisories, exploits, scans, exposures, plans, idempotency, stale_time. VERIFICATION FOUND BLOCKING ISSUES: Idempotency-Key missing, checkAuthWithTeam bug, exposures logic, extra state fields. BLOCKED on @builder fixes. |
 | `S2` | Multi-ecosystem support | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | YAML config, yanks, freezes, shared-slot planning, dashboard |
 | `S3` | Package dependencies | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | requires/via chains, historical queries (as_of) |
 | `S4` | Advisory amendments | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | Amendments, withdrawals, late exploit/scans, known timeline, acceptances |
@@ -29,7 +29,8 @@ Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `D
 | Timestamp (UTC) | Stage | From | To | Type | Commit SHA | Evidence Path / Summary |
 |---|---|---|---|---|---|---|
 | 2026-12-19T00:10:00Z | S1 | @lead | @builder | TASK | - | Base commit: 6d7fe27f6f3f2521f07a9b79204b5225f8d1f7e3, Branch: mujakayadan/feat/stage-1 |
-| 2026-12-19T05:30:00Z | S1 | @builder | @verify | READY-FOR-VERIFY | `e3aff01` | stage-1/Dockerfile, stage-1/RUN.md, stage-1/package.json, stage-1/src/index.js, stage-1/state/state.json, .gitignore - waiting for Docker verification |
+| 2026-12-19T05:30:00Z | S1 | @builder | @verify | READY-FOR-VERIFY | `e3aff01` | stage-1/Dockerfile, stage-1/RUN.md, stage-1/package.json, stage-1/src/index.js, stage-1/state/state.json, .gitignore - verification found issues |
+| 2026-12-19T06:10:00Z | S1 | @verify | @builder | BLOCKED | `a582741` | Issues: Idempotency-Key check missing, checkAuthWithTeam bug, exposures logic issues, extra state fields |
 
 ## Decisions and Assumptions
 
@@ -41,7 +42,7 @@ Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `D
 
 | ID | Timestamp (UTC) | Stage | Reporter | Reason | Retry Count | Resolution |
 |---|---|---|---|---|---|---|---|
-| `-` | `-` | `-` | `-` | `-` | `0` | `-` |
+| `B1` | 2026-12-19T06:10:00Z | S1 | @verify | Verification found 4 blocking issues: (1) Missing Idempotency-Key check on state-changing endpoints, (2) checkAuthWithTeam bug with `res` not in scope, (3) Exposures logic needs persistent opened_day tracking, (4) State has yanks/freezes/acceptances that are Stage 2 concepts | 0 | Awaiting @builder fixes |
 
 ## Release Gate Log
 
