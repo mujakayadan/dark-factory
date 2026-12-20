@@ -1558,12 +1558,12 @@ app.post('/plans', (req, res) => {
           const depVersion = depVersions[pkgKey].version;
           const eco = advisory.ecosystem;
           const pkg = advisory.package;
-          console.log("AUTOPLAN: depVersion=" + depVersion + " fixedVersion=" + fixedVersion);
           
           // Find a fixed version that's newer than deployment version
           // and not yanked
           if (advisory.ranges && advisory.ranges[0] && advisory.ranges[0].fixed) {
             const fixedVersion = advisory.ranges[0].fixed;
+            console.log("AUTOPLAN: depVersion=" + depVersion + " fixedVersion=" + fixedVersion);
             
             // Check if fixed version is yanked
             const isYanked = state.yanks && state.yanks.some(y => 
