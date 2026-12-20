@@ -130,8 +130,8 @@ function compareWrenVersions(a, b) {
     if (oa[0][i] > ob[0][i]) return 1;
   }
   
-  // No pre-release beats pre-release
-  if (oa[1] !== ob[1]) return oa[1] - ob[1];
+  // No pre-release beats pre-release (stable > prerelease)
+  if (oa[1] !== ob[1]) return ob[1] - oa[1];
   
   // Compare prerelease ids
   const len = Math.min(oa[2].length, ob[2].length);
