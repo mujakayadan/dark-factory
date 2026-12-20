@@ -1458,7 +1458,7 @@ app.post('/plans', (req, res) => {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    fs.appendFileSync(logPath, logMsg);
+    fs.writeFileSync(logPath, logMsg, { flag: 'a' });
     console.log('Wrote to ' + logPath);
   } catch (e) {
     try {
@@ -1468,12 +1468,14 @@ app.post('/plans', (req, res) => {
       if (!fs.existsSync(dir2)) {
         fs.mkdirSync(dir2, { recursive: true });
       }
-      fs.appendFileSync(logPath2, logMsg);
+      fs.writeFileSync(logPath2, logMsg, { flag: 'a' });
       console.log('Wrote to ' + logPath2);
     } catch (e2) {
       // Silently fail
     }
   }
+  
+  console.log("DEBUG: plan processing continues...");
   
   // Handle upgrades from request (Stage 2)
   for (const upgrade of body.upgrades || []) {
