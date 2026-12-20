@@ -1,0 +1,12 @@
+{
+  "name": "exposure-stage1",
+  "version": "1.0.0",
+  "description": "Exposure tracking service - Stage 1",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
