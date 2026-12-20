@@ -1440,10 +1440,77 @@ app.post('/plans', (req, res) => {
     }
   }
   
-  // Stage 1: if no upgrades but slots specified, just return the slots (no auto-planning for now)
-  // Auto-planning support can be added later if needed
-  if (body.slots && upgrades.length === 0) {
-    totalSlots = body.slots;
+  // Stage 1: if no upgrades but slots specified, auto-plan upgrades to close advisories
+  const noExplicitUpgrades = (body.upgrades === undefined || body.upgrades === null || (body.upgrades && body.upgrades.length === 0));
+  if (body.slots && noExplicitUpgrades && upgrades.length === 0) {
+    // Auto-plan: find deployments that can be upgraded to close advisories
+    const deploymentDone = {};
+    
+    // Get latest versions for each deployment from scans
+    const deploymentVersions = {};
+    for (const scan of state.scans) {
+      if (!deploymentVersions[scan.deployment_id]) {
+        deploymentVersions[scan.deployment_id] = {};
+      }
+      for (const pkg of (scan.packages || [])) {
+        deploymentVersions[scan.deployment_id][pkg.ecosystem + '/' + pkg.package] = {
+          ecosystem: pkg.ecosystem || 'plain',
+          package: pkg.package,
+          version: pkg.version
+        };
+      }
+    }
+    
+    // For each advisory, find deployments that run the exposed version
+    for (const advisory of state.advisories) {
+      if (totalSlots >= body.slots) break;
+      
+      for (const dep of state.deployments) {
+        if (totalSlots >= body.slots) break;
+        const deploymentId = dep.deployment_id;
+        
+        // Skip if deployment is frozen on this day
+        if (state.freezes && state.freezes.some(f => 
+            f.deployment_id === deploymentId && 
+            f.from <= body.day && body.day <= f.until)) {
+          continue;
+        }
+        
+        // Skip if already upgraded
+        if (deploymentDone[deploymentId]) continue;
+        
+        // Get the deployment's current versions
+        const depVersions = deploymentVersions[deploymentId] || {};
+        
+        // Check each package in the advisory
+        if (depVersions[advisory.ecosystem + '/' + advisory.package]) {
+          const depVersion = depVersions[advisory.ecosystem + '/' + advisory.package].version;
+          const eco = advisory.ecosystem;
+          const pkg = advisory.package;
+          
+          // Find a fixed version that's newer than deployment version
+          if (advisory.ranges && advisory.ranges[0] && advisory.ranges[0].fixed) {
+            const fixedVersion = advisory.ranges[0].fixed;
+            
+            try {
+              const cmp = compareVersions(eco, depVersion, fixedVersion);
+              if (cmp >= 0) continue; // Already at or newer than fixed version
+            } catch (e) {
+              continue; // Version comparison error
+            }
+            
+            // Add upgrade - share slot if same eco+version
+            const key = eco + ':' + fixedVersion;
+            if (!ecosystemSlots[key]) {
+              ecosystemSlots[key] = true;
+              totalSlots += 1;
+            }
+            upgrades.push({ deployment_id: deploymentId, ecosystem: eco, package: pkg, version: fixedVersion });
+            deploymentDone[deploymentId] = true;
+          }
+        }
+      }
+    }
   }
   
   const plan = { day: body.day, slots: totalSlots, upgrades: upgrades };
