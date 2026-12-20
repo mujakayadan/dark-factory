@@ -425,8 +425,12 @@ function updateExposuresForAdvisory(advisory) {
     const lastScan = deploymentScans[0];
     if (!lastScan) continue;
     
+    // Get the advisory's package key (ecosystem/package)
+    const pkgKey = advisory.ecosystem + '/' + advisory.package;
+    
     for (const scanPkg of lastScan.packages) {
-      if (scanPkg.package === advisory.package) {
+      // Check both package name AND ecosystem match
+      if (scanPkg.package === advisory.package && (scanPkg.ecosystem || 'plain') === advisory.ecosystem) {
         if (isExposed(advisory.ecosystem, scanPkg.version, advisory.ranges)) {
           const existingExposure = state.exposures.find(e => 
             e.deployment_id === dep.deployment_id && 
@@ -979,8 +983,10 @@ app.post('/advisories', (req, res) => {
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
   
-  // Note: exposures are only created when a scan is received, not when an advisory is created.
-  // This matches the World's behavior where told() is only called when a scan is sent.
+  // Update deployments' exposures based on latest scans
+  // This matches the World's behavior where told() is called for each deployment
+  // when an advisory is published
+  updateExposuresForAdvisory(advisory);
   
   saveState(state);
   
