@@ -1244,8 +1244,8 @@ function updateExposuresForScan(deploymentId, day, packages) {
           );
           if (!existing) {
             // opened_day is the earliest day when rule 2 started to hold
-            // Use min of scan day and advisory published_day
-            const openedDay = Math.min(day, advisory.published_day);
+            // Use max of scan day and advisory published_day
+            const openedDay = Math.max(day, advisory.published_day);
             state.exposures.push({
               deployment_id: deploymentId,
               advisory_id: advisory.advisory_id,
@@ -1284,9 +1284,10 @@ function recalculateExposures() {
             );
             if (!existing) {
               // Find the earliest day when this exposure started
-              // Use min of scan day and advisory published_day
+              // Use max: if scan was before advisory, opened on advisory day;
+              // if scan was after, opened on scan day
               let openedDay = lastScan.day;
-              if (advisory.published_day < lastScan.day) {
+              if (advisory.published_day > lastScan.day) {
                 openedDay = advisory.published_day;
               }
               
