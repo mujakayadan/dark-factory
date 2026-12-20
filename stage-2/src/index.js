@@ -1429,15 +1429,23 @@ app.post('/plans', (req, res) => {
   
   console.log("PLAN INPUT: day=" + body.day + " slots=" + JSON.stringify(body.slots) + " upgrades=" + JSON.stringify(body.upgrades || []));
   
-  // Write to file for debugging - use relative path from /app
+  // Write to file for debugging
   const fs = require('fs');
   const path = require('path');
-  const logPath = './plan.log';
+  const logPath = '/app/plan.log';
   try {
+    const dir = '/app';
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
     fs.appendFileSync(logPath, 
       'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n');
   } catch (e) {
-    console.error('Failed to write log: ' + e.message);
+    try {
+      console.error('Failed to write log: ' + e.message);
+    } catch (e2) {
+      // Silently fail
+    }
   }
   
   // Handle upgrades from request (Stage 2)
@@ -1468,7 +1476,11 @@ app.post('/plans', (req, res) => {
         'AUTOPLAN: day=' + body.day + ' ' + autoPlanLog + '\\n');
     }
   } catch (e) {
-    console.error('Failed to write log: ' + e.message);
+    try {
+      console.error('Failed to write log: ' + e.message);
+    } catch (e2) {
+      // Silently fail
+    }
   }
   
   if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
@@ -1562,7 +1574,11 @@ app.post('/plans', (req, res) => {
     fs.appendFileSync(logPath, 
       'PLAN RET: day=' + body.day + ' slots=' + body.slots + ' upgrades=' + upgrades.length + ' ' + JSON.stringify(upgrades) + '\\n');
   } catch (e) {
-    console.error('Failed to write log: ' + e.message);
+    try {
+      console.error('Failed to write log: ' + e.message);
+    } catch (e2) {
+      // Silently fail
+    }
   }
   
   state.plans.push(plan);
