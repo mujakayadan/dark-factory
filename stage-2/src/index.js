@@ -1447,20 +1447,29 @@ app.post('/plans', (req, res) => {
   
   console.log("PLAN INPUT: day=" + body.day + " slots=" + JSON.stringify(body.slots) + " upgrades=" + JSON.stringify(body.upgrades || []));
   
-  // Write to file for debugging
+  // Write to file for debugging - try both /app and /tmp
   const fs = require('fs');
   const path = require('path');
   const logPath = '/app/plan.log';
+  const logPath2 = '/tmp/plan.log';
+  const logMsg = 'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n';
   try {
     const dir = '/app';
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    fs.appendFileSync(logPath, 
-      'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n');
+    fs.appendFileSync(logPath, logMsg);
+    console.log('Wrote to ' + logPath);
   } catch (e) {
     try {
-      console.error('Failed to write log: ' + e.message);
+      console.error('Failed to write to /app: ' + e.message);
+      // Try /tmp
+      const dir2 = '/tmp';
+      if (!fs.existsSync(dir2)) {
+        fs.mkdirSync(dir2, { recursive: true });
+      }
+      fs.appendFileSync(logPath2, logMsg);
+      console.log('Wrote to ' + logPath2);
     } catch (e2) {
       // Silently fail
     }
