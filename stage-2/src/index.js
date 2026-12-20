@@ -108,21 +108,6 @@ function _wrenOrder(v) {
   }
   return [core, 0, ids];
 }
-  const [, major, minor, patch, prerelease] = match;
-  const core = [parseInt(major), parseInt(minor), parseInt(patch)];
-  if (!prerelease) {
-    return [core, 1, []];
-  }
-  const ids = [];
-  for (const id of prerelease.split('.')) {
-    if (/^\d+$/.test(id)) {
-      ids.push([1, parseInt(id)]);
-    } else {
-      ids.push([0, id]);
-    }
-  }
-  return [core, 0, ids];
-}
 
 function compareWrenVersions(a, b) {
   const oa = _wrenOrder(a);
