@@ -1284,9 +1284,9 @@ function recalculateExposures() {
             );
             if (!existing) {
               // Find the earliest day when this exposure started
-              // Use max of scan day and advisory published_day
+              // Use min of scan day and advisory published_day
               let openedDay = lastScan.day;
-              if (advisory.published_day > lastScan.day) {
+              if (advisory.published_day < lastScan.day) {
                 openedDay = advisory.published_day;
               }
               
