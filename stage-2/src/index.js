@@ -1446,7 +1446,8 @@ app.post('/plans', (req, res) => {
   }
   
   // Stage 1: if no upgrades but slots specified, create placeholder plan
-  if (body.slots && body.upgrades === undefined && upgrades.length === 0) {
+  const noUpgrades = (body.upgrades === undefined || body.upgrades === null || body.upgrades.length === 0);
+  if (body.slots && noUpgrades && upgrades.length === 0) {
     totalSlots = body.slots;
     // Return a plan with the requested slots, no upgrades
   }
