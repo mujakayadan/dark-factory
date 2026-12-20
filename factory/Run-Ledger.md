@@ -17,7 +17,7 @@
 
 | Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `S1` | Core exposure tracking service | `world_1.py` | `PENDING` | `-` | `-` | `-` | `-` | Initial service with releases, advisories, exploits, scans, exposures, plans, idempotency, stale_time |
+| `S1` | Core exposure tracking service | `world_1.py` | `OPEN` | `mujakayadan/feat/stage-1` | `-` | `-` | `-` | Initial service with releases, advisories, exploits, scans, exposures, plans, idempotency, stale_time |
 | `S2` | Multi-ecosystem support | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | YAML config, yanks, freezes, shared-slot planning, dashboard |
 | `S3` | Package dependencies | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | requires/via chains, historical queries (as_of) |
 | `S4` | Advisory amendments | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | Amendments, withdrawals, late exploit/scans, known timeline, acceptances |
@@ -28,7 +28,7 @@ Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `D
 
 | Timestamp (UTC) | Stage | From | To | Type | Commit SHA | Evidence Path / Summary |
 |---|---|---|---|---|---|---|
-| `-` | `-` | `-` | `-` | `-` | `-` | `-` |
+| 2026-12-19T00:10:00Z | S1 | @lead | @builder | TASK | - | Base commit: 6d7fe27f6f3f2521f07a9b79204b5225f8d1f7e3, Branch: mujakayadan/feat/stage-1 |
 
 ## Decisions and Assumptions
 
