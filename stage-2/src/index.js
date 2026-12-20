@@ -1429,6 +1429,18 @@ app.post('/plans', (req, res) => {
   
   console.log("PLAN INPUT: day=" + body.day + " slots=" + JSON.stringify(body.slots) + " upgrades=" + JSON.stringify(body.upgrades || []));
   
+  // Write to file for debugging
+  const fs = require('fs');
+  const path = require('path');
+  const logDir = '/tmp/verify-logs';
+  try {
+    if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+    fs.appendFileSync(path.join(logDir, 'plan.log'), 
+      'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n');
+  } catch (e) {
+    console.error('Failed to write log: ' + e.message);
+  }
+  
   // Handle upgrades from request (Stage 2)
   for (const upgrade of body.upgrades || []) {
     const eco = upgrade.ecosystem || 'plain';
@@ -1447,6 +1459,19 @@ app.post('/plans', (req, res) => {
   const hasSlots = (body.slots !== undefined && body.slots !== null && body.slots > 0);
   const autoPlanLog = JSON.stringify({day: body.day, slots: body.slots, hasSlots, noExplicitUpgrades});
   console.log("PLAN CHECK: hasSlots=" + hasSlots + " noExplicitUpgrades=" + noExplicitUpgrades + " upgrades.length=" + upgrades.length);
+  
+  // Log to file
+  try {
+    fs.appendFileSync(path.join(logDir, 'plan.log'), 
+      'PLAN CHECK: hasSlots=' + hasSlots + ' noExplicitUpgrades=' + noExplicitUpgrades + ' upgrades.length=' + upgrades.length + '\\n');
+    if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
+      fs.appendFileSync(path.join(logDir, 'plan.log'), 
+        'AUTOPLAN: day=' + body.day + ' ' + autoPlanLog + '\\n');
+    }
+  } catch (e) {
+    console.error('Failed to write log: ' + e.message);
+  }
+  
   if (hasSlots && noExplicitUpgrades && upgrades.length === 0) {
     console.log("AUTOPLAN: day=" + body.day + " " + autoPlanLog);
     // Auto-plan: find deployments that can be upgraded to close advisories
@@ -1532,6 +1557,15 @@ app.post('/plans', (req, res) => {
   
   const plan = { day: body.day, slots: body.slots, upgrades: upgrades };
   console.log("PLAN RET: day=" + body.day + " slots=" + body.slots + " upgrades=" + upgrades.length + " " + JSON.stringify(upgrades));
+  
+  // Log to file
+  try {
+    fs.appendFileSync(path.join(logDir, 'plan.log'), 
+      'PLAN RET: day=' + body.day + ' slots=' + body.slots + ' upgrades=' + upgrades.length + ' ' + JSON.stringify(upgrades) + '\\n');
+  } catch (e) {
+    console.error('Failed to write log: ' + e.message);
+  }
+  
   state.plans.push(plan);
   
   // Update highest day
