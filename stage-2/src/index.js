@@ -1447,9 +1447,10 @@ app.post('/plans', (req, res) => {
   
   // Stage 1: if no upgrades but slots specified, create placeholder plan
   const noUpgrades = (body.upgrades === undefined || body.upgrades === null || body.upgrades.length === 0);
+  console.log(`Plans POST: slots=${body.slots}, upgrades=${JSON.stringify(body.upgrades)}, noUpgrades=${noUpgrades}, upgrades.length=${upgrades.length}, totalSlots before=${totalSlots}`);
   if (body.slots && noUpgrades && upgrades.length === 0) {
     totalSlots = body.slots;
-    // Return a plan with the requested slots, no upgrades
+    console.log(`Set totalSlots to ${totalSlots}`);
   }
   
   const plan = { day: body.day, slots: totalSlots, upgrades: upgrades };
