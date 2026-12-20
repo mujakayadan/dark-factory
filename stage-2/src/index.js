@@ -1246,11 +1246,36 @@ app.post('/deployments/:deployment_id/scans', (req, res) => {
   });
   
   // Update exposures
-  console.log('SCAN: deployment=' + req.params.deployment_id + ' day=' + body.day + ' packages=' + JSON.stringify(body.packages));
-  console.log('SCAN: state.deployments=' + JSON.stringify(state.deployments.map(d => d.deployment_id)));
-  console.log('SCAN: state.advisories=' + JSON.stringify(state.advisories.map(a => ({id: a.advisory_id, pkg: a.package, ranges: a.ranges}))));
+  // Log to file for debugging
+  try {
+    const fs = require('fs');
+    const logDir = '/app/logs';
+    const logPath = logDir + '/scans.log';
+    try {
+      if (!fs.existsSync(logDir)) {
+        fs.mkdirSync(logDir, { recursive: true });
+      }
+    } catch (e) {}
+    let logMsg = 'SCAN: deployment=' + req.params.deployment_id + ' day=' + body.day + ' packages=' + JSON.stringify(body.packages) + '\n';
+    logMsg += 'state.deployments=' + JSON.stringify(state.deployments.map(d => d.deployment_id)) + '\n';
+    logMsg += 'state.advisories=' + JSON.stringify(state.advisories.map(a => ({id: a.advisory_id, pkg: a.package, ranges: a.ranges}))) + '\n';
+    fs.appendFileSync(logPath, logMsg, { flag: 'a' });
+  } catch (e) {
+    console.error('Failed to write scan log: ' + e.message);
+  }
+  
   updateExposuresForScan(req.params.deployment_id, body.day, body.packages);
-  console.log('SCAN: state.exposures after=' + JSON.stringify(state.exposures));
+  
+  // Log to file for debugging
+  try {
+    const fs = require('fs');
+    const logDir = '/app/logs';
+    const logPath = logDir + '/scans.log';
+    let logMsg = 'state.exposures after=' + JSON.stringify(state.exposures) + '\n\n';
+    fs.appendFileSync(logPath, logMsg, { flag: 'a' });
+  } catch (e) {
+    console.error('Failed to write scan log: ' + e.message);
+  }
   
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
