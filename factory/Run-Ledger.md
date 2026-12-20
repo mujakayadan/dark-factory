@@ -1,0 +1,49 @@
+# Run Ledger
+
+> Sole writer: `@lead`. Committed on the integration branch (`mujakayadan/feat/judged-run`).
+> When chat history and this ledger disagree, **this ledger is the source of truth**.
+
+## Run Metadata
+
+- **Task / Job**: Build the Exposure track from Starfield Buildathon 2026 challenge across 4 sequential stages (stage-1 through stage-4)
+- **Integration branch**: `mujakayadan/feat/judged-run` (publish branch: `main`)
+- **Base commit**: `0031480a0b4c1d2e3f4a5b6c7d8e9f0a1b2c3d4e`
+- **Seats**: `@lead` (OpenCode), `@builder` (OpenCode), `@verify` (OpenCode)
+- **Model configuration**: `bedrock/qwen-coder-next` (`qwen.qwen3-coder-next`)
+- **Started (UTC)**: 2026-12-19T00:00:00Z
+- **Status**: `IN_PROGRESS`
+
+## Stages
+
+| Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `S1` | Core exposure tracking service | `world_1.py` | `PENDING` | `-` | `-` | `-` | `-` | Initial service with releases, advisories, exploits, scans, exposures, plans, idempotency, stale_time |
+| `S2` | Multi-ecosystem support | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | YAML config, yanks, freezes, shared-slot planning, dashboard |
+| `S3` | Package dependencies | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | requires/via chains, historical queries (as_of) |
+| `S4` | Advisory amendments | `world_1.py` (extended) | `PENDING` | `-` | `-` | `-` | `-` | Amendments, withdrawals, late exploit/scans, known timeline, acceptances |
+
+Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `DEFERRED`.
+
+## Active Handoffs
+
+| Timestamp (UTC) | Stage | From | To | Type | Commit SHA | Evidence Path / Summary |
+|---|---|---|---|---|---|---|
+| `-` | `-` | `-` | `-` | `-` | `-` | `-` |
+
+## Decisions and Assumptions
+
+| ID | Timestamp (UTC) | Decision / Assumption | Reason | Impacted Stages |
+|---|---|---|---|---|---|
+| `A1` | 2026-12-19T00:00:00Z | Start with Stage 1 implementation using plain string comparison for versions, simple in-memory storage with JSON persistence | Stage 1 spec defines the minimal required API surface; complex features deferred to subsequent stages per FACTORY.md | S1 |
+
+## Stop and Blocker Reports
+
+| ID | Timestamp (UTC) | Stage | Reporter | Reason | Retry Count | Resolution |
+|---|---|---|---|---|---|---|---|
+| `-` | `-` | `-` | `-` | `-` | `0` | `-` |
+
+## Release Gate Log
+
+| Timestamp (UTC) | Commit SHA | Container Runtime | Network Mode | Build Result | Health Command | Health Result | Full Suite Result | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| `-` | `-` | `-` | `--network none` | `-` | `-` | `-` | `-` | `-` |
