@@ -1010,7 +1010,6 @@ app.post('/plans', (req, res) => {
   saveState(state);
   
   // Cache idempotency response
-  const callerToken = req.headers.authorization?.substring(7);
   const idempotencyKeyRef = callerToken ? `${callerToken}:${idempotencyKey}` : idempotencyKey;
   state.idempotency[idempotencyKeyRef] = {
     path: req.path,
