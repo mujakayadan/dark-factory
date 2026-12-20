@@ -426,6 +426,10 @@ function updateExposuresForAdvisory(advisory) {
           );
           
           if (!existingExposure) {
+            const exploited = advisory.exploited_day !== null;
+            const fixBy = exploited ? advisory.exploited_day + 30 : advisory.published_day + 30;
+            const overdue = false; // Not overdue on day of creation
+            
             state.exposures.push({
               deployment_id: dep.deployment_id,
               advisory_id: advisory.advisory_id,
@@ -436,7 +440,10 @@ function updateExposuresForAdvisory(advisory) {
               fixed_day: null,
               severity: advisory.severity,
               likelihood: advisory.likelihood,
-              exploited_day: advisory.exploited_day
+              exploited_day: advisory.exploited_day,
+              exploited: exploited,
+              fix_by: fixBy,
+              overdue: overdue
             });
           }
         }
