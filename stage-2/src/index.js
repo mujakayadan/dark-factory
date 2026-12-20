@@ -1246,7 +1246,11 @@ app.post('/deployments/:deployment_id/scans', (req, res) => {
   });
   
   // Update exposures
+  console.log('SCAN: deployment=' + req.params.deployment_id + ' day=' + body.day + ' packages=' + JSON.stringify(body.packages));
+  console.log('SCAN: state.deployments=' + JSON.stringify(state.deployments.map(d => d.deployment_id)));
+  console.log('SCAN: state.advisories=' + JSON.stringify(state.advisories.map(a => ({id: a.advisory_id, pkg: a.package, ranges: a.ranges}))));
   updateExposuresForScan(req.params.deployment_id, body.day, body.packages);
+  console.log('SCAN: state.exposures after=' + JSON.stringify(state.exposures));
   
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
