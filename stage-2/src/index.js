@@ -828,19 +828,28 @@ app.post('/releases', (req, res) => {
     return res.status(422).json(errorResponse('validation_failed', 'invalid version'));
   }
   
-  // Check for duplicate (same ecosystem, package, and version)
+  // Normalize version for comparison - heron/wren consider 2.0 == 2.0.0
+  // Normalize by ensuring at least 3 parts (X.Y.Z format)
+  let versionToStore = body.version;
+  if (eco === 'heron' || eco === 'wren') {
+    const parts = body.version.split('.');
+    while (parts.length < 3) parts.push('0');
+    versionToStore = parts.join('.');
+  }
+  
+  // Check for duplicate (same ecosystem, package, and normalized version)
   const existingRelease = state.releases.find(r => 
-    r.ecosystem === eco && r.package === body.package && r.version === body.version
+    r.ecosystem === eco && r.package === body.package && r.version === versionToStore
   );
   if (existingRelease) {
     return res.status(409).json(errorResponse('already_released', 'version already released'));
   }
   
-  // Add release
+  // Add release with normalized version
   state.releases.push({
     ecosystem: eco,
     package: body.package,
-    version: body.version,
+    version: versionToStore,
     day: body.day
   });
   
@@ -1076,19 +1085,20 @@ app.post('/freezes', (req, res) => {
     return res.status(422).json(errorResponse('validation_failed', 'invalid request body'));
   }
   
-  if (!body.deployment_id || typeof body.deployment_id !== 'string') {
+  if (body.deployment_id === undefined || body.deployment_id === null || typeof body.deployment_id !== 'string') {
     return res.status(422).json(errorResponse('validation_failed', 'deployment_id required'));
   }
   
-  if (!body.from || typeof body.from !== 'number') {
+  if (body.from === undefined || body.from === null || typeof body.from !== 'number') {
     return res.status(422).json(errorResponse('validation_failed', 'from day required'));
   }
   
-  if (!body.until || typeof body.until !== 'number') {
+  if (body.until === undefined || body.until === null || typeof body.until !== 'number') {
     return res.status(422).json(errorResponse('validation_failed', 'until day required'));
   }
   
-  if (!body.day || typeof body.day !== 'number') {
+  
+  if (body.day === undefined || body.day === null || typeof body.day !== 'number') {
     return res.status(422).json(errorResponse('validation_failed', 'day required'));
   }
   
