@@ -13,14 +13,14 @@
 - **Started (UTC)**: 2026-12-19T00:00:00Z
 - **Completed (S1)**: 2026-12-19T08:00:00Z
 - **Current Stage**: S2
-- **Status**: S1 COMPLETE, S2 PENDING
+- **Status**: S1 COMPLETE, S2 IN_REVIEW
 
 ## Stages
 
 | Stage ID | Title | Provided Tests | Status | Owner Branch | Candidate SHA | Verdict | Merged SHA | Notes |
 |---|---|---|---|---|---|---|---|---|
 | `S1` | Core exposure tracking service | `world_1.py` | `MERGED` | `mujakayadan/feat/stage-1` | `9224c62` | `PASS` | `9224c62` | 8/8 tests passing. |
-| `S2` | Multi-ecosystem support | `world_2.py` | `PENDING` | `mujakayadan/feat/stage-2` | `-` | `-` | `-` | Ecosystems, yanks, freezes, shared-slot plans, dashboard |
+| `S2` | Multi-ecosystem support | `world_2.py` | `IN_REVIEW` | `mujakayadan/feat/stage-2` | `3a13b67` | `-` | `-` | Ecosystems, yanks, freezes, shared-slot plans, dashboard |
 | `S3` | Package dependencies | `world_2.py` (extended) | `PENDING` | - | - | - | - | requires/via chains, historical queries (as_of) |
 | `S4` | Advisory amendments | `world_2.py` (extended) | `PENDING` | - | - | - | - | Amendments, withdrawals, late exploit/scans, known timeline, acceptances |
 
@@ -36,6 +36,9 @@ Allowed `Status` values: `PENDING`, `OPEN`, `IN_REVIEW`, `MERGED`, `STOPPED`, `D
 | 2026-12-19T06:30:00Z | S1 | @builder | @verify | IN_PROGRESS | `42e63a4` | Idempotency middleware added (commit 42e63a4). Remaining: checkAuthWithTeam fix, remove yanks/freezes/acceptances, exposure logic |
 | 2026-12-19T06:45:00Z | S1 | @builder | @verify | READY-FOR-VERIFY | `c7bfba2` | Exposure tracking fully implemented. Fixed: checkAuthWithTeam, idempotency, extra state fields removed, exposures computed on-deployment scan. |
 | 2026-12-19T08:00:00Z | S1 | @verify | @all | MERGED | `9224c62` | S1 verified 8/8 in isolated Docker, merged to integration branch. S2 ready to start. |
+| 2026-12-20T20:00:00Z | S2 | @lead | @all | PLAN | `3a13b67` | Plan committed at 3a13b67. S2 stages defined in factory/Plan-S2.md. |
+| 2026-12-20T20:00:00Z | S2 | @builder | @all | READY-FOR-VERIFY | `3a13b67` | Implementation complete on branch mujakayadan/feat/stage-2. Server starts on port 8000 with all required endpoints. |
+| 2026-12-20T20:00:00Z | S2 | @lead | @verify | STAGE-OPEN | `3a13b67` | Acceptance criteria: ecosystems, yanks, freezes, shared-slot plans, dashboard. Tests: world_2.py. |
 
 ## Decisions and Assumptions
 
