@@ -1479,15 +1479,6 @@ app.post('/plans', (req, res) => {
     logMsg += 'AUTOPLAN: scan#' + i + ' ' + JSON.stringify(state.scans[i]) + '\\n';
   }
   
-  logMsg += 'AUTOPLAN: deploymentVersions=' + JSON.stringify(deploymentVersions) + '\\n';
-  
-  if (deploymentVersions["d3"]) {
-    logMsg += 'AUTOPLAN: d3 versions=' + JSON.stringify(deploymentVersions["d3"]) + '\\n';
-    if (deploymentVersions["d3"]["wren/libz"]) {
-      logMsg += 'AUTOPLAN: d3 wren/libz=' + JSON.stringify(deploymentVersions["d3"]["wren/libz"]) + '\\n';
-    }
-  }
-  
   try {
     fs.writeFileSync(logPath, logMsg, { flag: 'a' });
     console.log('Wrote to ' + logPath);
@@ -1501,6 +1492,46 @@ app.post('/plans', (req, res) => {
   }
   
   console.log("DEBUG: plan processing continues...");
+  
+  // Log to file
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const logDir = '/app/logs';
+    const logPath = path.join(logDir, 'auto-plan.log');
+    const logPath2 = '/tmp/logs/auto-plan.log';
+    
+    // Create log directory if needed
+    try {
+      if (!fs.existsSync(logDir)) {
+        fs.mkdirSync(logDir, { recursive: true });
+      }
+    } catch (e) {
+      try {
+        const dir2 = '/tmp/logs';
+        if (!fs.existsSync(dir2)) {
+          fs.mkdirSync(dir2, { recursive: true });
+        }
+      } catch (e2) {
+        // Silently fail
+      }
+    }
+    
+    let logMsg = 'PLAN INPUT: day=' + body.day + ' slots=' + JSON.stringify(body.slots) + ' upgrades=' + JSON.stringify(body.upgrades || []) + '\\n';
+    logMsg += 'AUTOPLAN: day=' + body.day + ' state.highestDay=' + state.highestDay;
+    logMsg += ' deployments=' + state.deployments.length;
+    logMsg += ' scans=' + state.scans.length;
+    logMsg += ' advisories=' + state.advisories.length + '\\n';
+    
+    for (let i = 0; i < state.scans.length; i++) {
+      logMsg += 'AUTOPLAN: scan#' + i + ' ' + JSON.stringify(state.scans[i]) + '\\n';
+    }
+    
+    fs.appendFileSync(logPath, logMsg, { flag: 'a' });
+    console.log('Wrote to ' + logPath);
+  } catch (e) {
+    console.error('Failed to write log: ' + e.message);
+  }
   
   // Handle upgrades from request (Stage 2)
   for (const upgrade of body.upgrades || []) {
