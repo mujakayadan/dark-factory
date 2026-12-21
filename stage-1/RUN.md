@@ -1,29 +1,35 @@
-# Exposure Service
+# Exposure Stage 1
 
-Build and run:
+This is the Exposure tracking service for Stage 1 of the dark factory challenge.
+
+## Building and Running
 
 ```bash
-docker build -t exposure .
-docker run -e PORT=8080 -p 8080:8080 exposure
-curl http://localhost:8080/health
+# Install dependencies
+npm install
+
+# Run the service
+npm start
 ```
 
-## API Endpoints
+The service listens on `$PORT` (default 8080) and serves:
 
 - `GET /health` - Health check
-- `POST /_test/reset` - Reset state (admin)
-- `GET /_test/export` - Export state (admin)
-- `POST /_test/import` - Import state (admin)
-- `POST /tokens` - Issue tokens (ops only)
-- `POST /releases` - Publish releases (feed only)
-- `POST /advisories` - Create advisories (feed only)
-- `POST /advisories/:advisory_id/exploited` - Flag exploited (feed only)
-- `POST /deployments/:deployment_id/scans` - Report scan (scanner only)
-- `GET /deployments/:deployment_id` - Get deployment (team/ops)
-- `POST /deployments/:deployment_id/changes` - Update deployment (ops only)
-- `GET /exposures` - List exposures (team/ops)
-- `POST /plans` - Generate daily patch plan (ops only)
-- `GET /summary` - Fleet summary (ops only)
-- `POST /yanks` - Yank releases (feed only)
-- `POST /freezes` - Freeze deployments (team/ops)
-- `POST /acceptances` - Accept exposures (team/ops)
+- `POST /_test/reset` - Reset state
+- `POST /releases` - Feed: publish releases
+- `POST /advisories` - Feed: create advisories
+- `POST /advisories/{id}/exploited` - Feed: flag as exploited
+- `GET /advisories/{id}` - Ops: get advisory
+- `GET /deployments/{id}` - Team/Ops: get deployment
+- `POST /deployments/{id}/scans` - Scanner: report scan
+- `POST /deployments/{id}/changes` - Ops: change deployment
+- `GET /exposures` - Team/Ops: list exposures
+- `POST /plans` - Ops: get remediation plan
+- `GET /summary` - Ops: fleet summary
+- `POST /tokens` - Ops: assign new tokens
+- `GET /_test/export` - Export state
+- `POST /_test/import` - Import state
+
+## State Persistence
+
+State is persisted to `/app/state/state.json` and survives container restarts.

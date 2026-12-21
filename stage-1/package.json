@@ -1,10 +1,10 @@
 {
-  "name": "exposure-service",
+  "name": "exposure-stage1",
   "version": "1.0.0",
-  "description": "Exposure tracking service for Starfield Buildathon 2026",
-  "main": "app.js",
+  "description": "Exposure tracking service - Stage 1",
+  "main": "src/index.js",
   "scripts": {
-    "start": "node app.js"
+    "start": "node src/index.js"
   },
   "dependencies": {
     "express": "^4.18.2"

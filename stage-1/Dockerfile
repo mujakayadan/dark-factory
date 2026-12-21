@@ -1,13 +1,21 @@
-node:20-alpine
+FROM node:20-alpine
 
 WORKDIR /app
 
+# Copy package files first for better caching
 COPY package*.json ./
 
-RUN npm install --production
+# Install dependencies
+RUN npm install --omit=dev
 
-COPY . .
+# Copy application code
+COPY src/ ./src/
 
-EXPOSE ${PORT:-8080}
+# Create state directory
+RUN mkdir -p /app/state
 
+# Expose port
+EXPOSE 8080
+
+# Start the application
 CMD ["npm", "start"]

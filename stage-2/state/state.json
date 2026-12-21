@@ -1,0 +1,14 @@
+{
+  "highestDay": 0,
+  "teams": [],
+  "deployments": [],
+  "releases": [],
+  "advisories": [],
+  "scans": [],
+  "plans": [],
+  "exposures": [],
+  "idempotency": {},
+  "feedToken": null,
+  "scannerToken": null,
+  "opsToken": null
+}
