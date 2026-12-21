@@ -984,9 +984,8 @@ app.post('/advisories', (req, res) => {
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
   
-  // Note: The World sends scans AFTER creating advisories, so exposures will be
-  // updated when scans are received. However, we should still process this advisory
-  // to track it, and the scan endpoint will create exposures for existing deployments.
+  // Process this advisory to create exposures for existing deployments based on their latest scans
+  updateExposuresForAdvisory(advisory);
   
   saveState(state);
   
