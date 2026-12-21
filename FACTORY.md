@@ -113,3 +113,20 @@ In accordance with hackathon rules requiring disclosure of pre-existing tools:
 4. **Configure BAND Desktop**: create three OpenCode seats (`@lead`, `@builder`, `@verify`), point each to its respective worktree and link `mandates/lead.md`, `mandates/builder.md`, and `mandates/verify.md`.
 5. **Start the run**: paste the kickoff job specification into the BAND room and let the seats run autonomously without steering.
 6. **Publish**: after `@verify` passes `RELEASE-VERDICT` and `@lead` posts `DONE`, export the BAND room transcript into the repository, merge `dev` into `main`, and push `main` to the public submission repository.
+
+---
+
+## 9. Measured Run Results, Timing, Model Spend & Failure Recovery
+
+All three seats (`lead`, `builder`, `verify`) ran **OpenCode v2.5.1** (`@opencode/ai/providers/amazon-bedrock`) with **`qwen.qwen3-coder-next`** in Amazon Bedrock `us-east-1`. Because `python -m harness usage` only reads Claude Code and Codex logs, measured run timing, model IDs, and collaboration evidence are reported here:
+
+| Stage | Room Export | Wall-Clock Window (UTC) | Duration | Room Events / Agent Text | Isolated Docker Harness Result (`--mode isolated`) |
+|---|---|---|---|---|---|
+| **Stage 1** (`stage-1/`) | [room-1.json](room-1.json) | `2026-12-19T23:57:53Z` → `2026-12-20T00:35:22Z` | **37.5 min** | 2,008 events / 90 text (`lead`: 56, `verify`: 31, `builder`: 3) | **PASS — 8 / 8 (100%)**, `highest_contiguous: 1`, `claimed_stage: "1"`, `overshoot: null` |
+| **Stage 2** (`stage-2/`) | [room-2.json](room-2.json) | `2026-12-20T19:45:30Z` → `2026-12-21T04:20:34Z` | 8h 35m (unattended overnight) | 5,797 events / 39 text (`lead`: 16, `builder`: 16, `verify`: 7) | **Stage 1: 5 / 8 (62.5%) · Stage 2: 10 / 12 (83.3%)** (incl. Playwright `/dashboard`), `overshoot: null` |
+
+- **Model & Infrastructure Spend:** Amazon Bedrock on-demand usage for `qwen.qwen3-coder-next` (`us-east-1`) across both rooms, plus a temporary DigitalOcean `s-4vcpu-8gb` Linux Docker verification host (`$0.07143/hr`, total host cost under `$3`).
+- **Concrete Failures Caught & Recovered by the Factory:**
+  1. **Dry-run `Dockerfile` defect:** Pre-run isolated verification caught a missing `FROM` instruction on line 1 of `stage-1/Dockerfile` and 5/8 failing spec checks when `@verify` had no Docker runtime. Wiring remote isolated Docker verification (`/root/run-verify.sh`) into `@verify` closed that gap.
+  2. **Stage 1 `opened_day` & `Idempotency-Key` defects:** Across 14 isolated Docker runs in `room-1.json`, `@verify` rejected early candidates for missing `/plans` `Idempotency-Key` enforcement, `checkAuthWithTeam` response handling, duplicate declarations, and `opened_day` calculation when advisories precede scans — driving `stage-1/` to **8 / 8 PASS**.
+  3. **Stage 2 multi-ecosystem & dashboard delivery:** In `room-2.json`, `@builder` and `@verify` iterated across 11+ isolated Docker runs on `plain`/`wren`/`heron`/`crane` version ordering, ecosystem matching in exposure updates, shared-slot planning, `/yanks`, `/freezes`, and the self-hosted `/dashboard` UI (passing 10/12 Stage 2 checks including Playwright).
