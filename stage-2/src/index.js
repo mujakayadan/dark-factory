@@ -496,7 +496,8 @@ function updateExposuresForScan(deploymentId, scanDay, packages) {
   // Check for new exposures (not just exploited advisories)
   for (const advisory of state.advisories) {
     for (const pkg of packages) {
-      if (pkg.package === advisory.package) {
+      // Check both package name AND ecosystem match
+      if (pkg.package === advisory.package && (pkg.ecosystem || 'plain') === advisory.ecosystem) {
         if (isExposed(advisory.ecosystem, pkg.version, advisory.ranges)) {
           const existingExposure = state.exposures.find(e => 
             e.deployment_id === deploymentId &&
@@ -983,10 +984,9 @@ app.post('/advisories', (req, res) => {
   // Update highest day
   state.highestDay = Math.max(state.highestDay, body.day);
   
-  // Update deployments' exposures based on latest scans
-  // This matches the World's behavior where told() is called for each deployment
-  // when an advisory is published
-  updateExposuresForAdvisory(advisory);
+  // Note: The World sends scans AFTER creating advisories, so exposures will be
+  // updated when scans are received. However, we should still process this advisory
+  // to track it, and the scan endpoint will create exposures for existing deployments.
   
   saveState(state);
   
