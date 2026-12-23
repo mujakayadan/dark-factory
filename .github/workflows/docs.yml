@@ -1,0 +1,53 @@
+name: Documentation
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the integration target
+        shell: bash
+        env:
+          SOURCE: ${{ github.head_ref }}
+          TARGET: ${{ github.base_ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [[ "$TARGET" == main ]]; then
+            [[ "$SOURCE" == dev && "$SAME_REPO" == true ]]
+          else
+            [[ "$SOURCE" =~ ^[a-zA-Z0-9-]+/(feat|fix|chore|docs|refactor|perf|test|build|ci|style|revert|hotfix)/[a-z0-9-]+$ ]]
+          fi
+
+  readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check README destinations and media
+        run: |
+          python3 -I - <<'PY'
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import re
+
+          root = Path.cwd()
+          text = Path("README.md").read_text(encoding="utf-8")
+          targets = re.findall(r'(?:\]\(|(?:src|href)=")([^)"\s]+)', text)
+          if not targets:
+              raise SystemExit("No README links found")
+          for target in targets:
+              url = urlsplit(target)
+              if url.scheme == "https" and url.hostname:
+                  continue
+              if url.scheme == "mailto" and "@" in url.path:
+                  continue
+              local = (root / url.path).resolve()
+              if url.scheme or url.netloc or not local.is_relative_to(root) or not local.exists():
+                  raise SystemExit("Invalid or missing README destination")
+          PY
